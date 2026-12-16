@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Implemented |
 | **Level** | 2 — Node processing |
 | **BPMN equivalent** | Exclusive Gateway (converging) |
 
@@ -24,3 +25,14 @@ The processor subscribes to all N incoming topics. Any envelope on any topic is 
 ## Consequences
 
 Merge must not be used as a synchronisation point for truly parallel branches — use Join instead. Using Merge where Join is needed silently causes downstream nodes to receive partial payloads with no error indication.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Implemented |
+
+**Evidence**
+
+- `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/MergeProcessor.java:8`; chain step `HashChainStep.merge`.

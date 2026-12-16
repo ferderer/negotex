@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Partial |
 | **Level** | 2 — Node processing |
 | **BPMN equivalent** | Start Event (None, Message, Timer, Signal) |
 
@@ -20,7 +21,7 @@ interface TriggerHandler {
 }
 ```
 
-The processor computes the initial `_hash`, creates the `Envelope`, persists the `STARTED` audit event, and publishes to the outgoing topic.
+The processor computes the initial `_hash`, creates the `Envelope` with the genesis hash (ADR-028), and publishes the completion event: the envelope goes to the outgoing topic and the audit row (`node_completions`, ADR-027) is persisted asynchronously.
 
 **Trigger types:**
 
@@ -36,3 +37,18 @@ A process may have multiple Trigger nodes. All create independent process instan
 ## Consequences
 
 Swapping trigger type (API → Kafka → timer) does not change the handler or any downstream node. The trigger type is an infrastructure wiring detail confined to the process definition.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Partial |
+
+**Evidence**
+
+- `kits/java/api/src/main/java/dev/negotex/handler/TriggerHandler.java:12`, `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/TriggerProcessor.java:22` (`trigger()`, activated externally), genesis hash at `:57`.
+
+**Deviations and proposed changes**
+
+- The trigger types `api` (HTTP endpoint) and `message` (Kafka subscription) are not implemented: no HTTP endpoint and no subscription in `kits/` (searched).

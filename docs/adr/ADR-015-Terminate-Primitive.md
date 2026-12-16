@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Implemented |
 | **Level** | 2 — Node processing |
 | **BPMN equivalent** | End Event |
 
@@ -10,7 +11,7 @@
 
 **Structure:** 1 incoming edge, 0 outgoing edges, optional handler.
 
-**Semantics:** Ends the process instance. Publishes the `END` audit event with the complete final payload to TimescaleDB (this is the long-retention compliance record per ADR-027). Cleans up all Valkey correlation state for the `processInstanceId`. Optionally calls a `TerminateHandler` for cleanup side effects.
+**Semantics:** Ends the process instance. Hashes the canonical final payload into the hash chain (ADR-028) and publishes the termination event, which is written to `process_terminations` (the long-retention compliance record per ADR-027). Optionally calls a `TerminateHandler` for cleanup side effects.
 
 **Handler interface (optional):**
 ```java
@@ -36,4 +37,15 @@ A process may have multiple Terminate nodes representing different outcomes:
 
 ## Consequences
 
-The `END` event carries the full final payload and is the primary record for compliance queries. Valkey cleanup at Terminate is best-effort; a TTL-based background job handles cases where Terminate was not reached (e.g. process timeout or crash).
+The termination record carries the final chain hash and is the primary record for compliance queries. Correlation state of Join and Wait nodes is cleaned up by those nodes when they complete (ADR-009, ADR-013); a TTL handles cases where a process never completes (e.g. process timeout or crash).
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Implemented |
+
+**Evidence**
+
+- `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/TerminateProcessor.java:10`: optional `TerminateHandler`, final payload hashed into the chain, termination event persisted to `process_terminations`.

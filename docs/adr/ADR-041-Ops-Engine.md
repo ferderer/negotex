@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Proposed |
+| **Implementation** | Partial |
 | **Level** | 4 — Infrastructure |
 | **Relates to** | ADR-020, ADR-022, ADR-026, ADR-029, ADR-030, ADR-034, ADR-040, ADR-042 |
 
@@ -47,10 +48,9 @@ edges:
   - { from: validate, to: end }
 ```
 
-The nested form of ADR-007/-008/-010 (`edges.incoming/outgoing`) remains accepted as input and is normalised away. The edge ID is always `{from}-to-{to}`, matching ADR-026. Consequently:
+Only the canonical form is accepted in v1. The nested form shown in ADR-007/-008/-010 (`edges.incoming/outgoing`) has no unambiguous meaning — ADR-007 uses edge labels, ADR-008 and ADR-010 use target node IDs — and is dropped; the examples in those ADRs are to be rewritten to the canonical form. The edge ID is always `{from}-to-{to}`, matching ADR-026. Consequently:
 
-- Node IDs match `[a-z0-9]+(-[a-z0-9]+)*` and must not contain the segment `-to-` (otherwise edge IDs become ambiguous).
-- The segments `edge`, `dlq`, `retry` are reserved (ADR-026, ADR-042).
+- Node IDs match `[a-z0-9]+(-[a-z0-9]+)*` and no hyphen-separated segment may equal `to` (otherwise edge IDs become ambiguous, e.g. `a-to-to-do`).
 - At most one edge per `(from, to)` pair.
 
 ### Handler descriptor
@@ -71,12 +71,20 @@ The topology contains edge topics, per-node DLQ topics (ADR-042), consumer group
 
 ### Modules
 
-| Module | Content |
+| Module (`ops/`) | Content |
 |---|---|
-| `ops-model` | Definition, diagnostics, topology |
-| `ops-compiler` | Parser, normalisation, validators, planner, emitter |
-| `ops-apply` | Kafka admin, manifest delivery, DLQ redrive |
-| CLI | Thin layer, shared with the generator |
+| `negotex-ops-model` | Definition, node types, identifiers, topic names, diagnostics; no runtime dependencies |
+| `negotex-ops-compiler` | Parser, validators, planner, emitter; pure functions |
+| `negotex-ops-apply` | Kafka admin, manifest delivery, DLQ redrive (not yet implemented) |
+| `negotex-ops-generate` | BPMN to YAML and Maven project, ADR-034 (not yet implemented) |
+| `negotex-ops-api` | Spring REST facade inside the runtime JAR (not yet implemented) |
+| CLI (`cli/`) | Thin layer over the modules above (not yet implemented) |
+
+### Layering and shared contracts
+
+- `ops` does not depend on the Java kit (`kits/java`), and the kit does not depend on `ops`. For the pure modules the build enforces this with `maven-enforcer-plugin`: no Spring, no infrastructure clients, no kit modules.
+- Kit and `ops` do not share code. They share contracts in `protocol/`: JSON Schemas (`process-definition`, `runtime-manifest`, `handler-descriptor`), `topic-naming.md` with `topic-naming-vectors.json`, the OpenAPI draft, and `conformance/` cases. Every implementation, including future F#/Rust kits and the Enterprise Control Plane, must pass the vectors and conformance cases.
+- Unlike the kit, `ops` only knows the canonical edge-ID rule through `TopicNames`; the vectors catch divergence between both implementations.
 
 ### Phases
 
@@ -95,3 +103,18 @@ The topology contains edge topics, per-node DLQ topics (ADR-042), consumer group
 - BPMN is no longer the artefact of record. Regulators that expect BPMN as the submitted artefact need the drift check or an export.
 - Block-structured processes only in v1 excludes some valid BPMN graphs.
 - Descriptor files add one more artefact per handler package.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Partial |
+
+**Evidence**
+
+- `ops/ops-model` (model, `Ids`, `TopicNames`) and `ops/ops-compiler` (`StructureValidator`, conformance cases): 63 tests, build verified 2026-11-09. The layering rule is enforced by maven-enforcer (`ops/pom.xml:30`).
+
+**Deviations and proposed changes**
+
+- Resolve, compile (topic plan, runtime manifests), apply, the project generator and the CLI do not exist yet. `ops` was only just started (maintainer, 2026-11-09); the next step is ADR-042.

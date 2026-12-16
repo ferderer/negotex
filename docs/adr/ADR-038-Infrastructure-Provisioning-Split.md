@@ -1,10 +1,11 @@
-﻿# ADR-038 — Infrastructure provisioning split
+# ADR-038 — Infrastructure provisioning split
 
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Not verifiable |
 | **Level** | 6 — Business & product |
-| **Relates to** | ADR-037 (Kubernetes Operator), ADR-003 (unified infrastructure stack) |
+| **Relates to** | ADR-037 (Kubernetes Operator), ADR-003 (infrastructure stacks) |
 
 ## Decision
 
@@ -46,3 +47,14 @@ Infrastructure workloads (Kafka, TimescaleDB, VictoriaMetrics) are deployed in c
 ## Consequences
 
 Negotex has a minimal operational footprint. It does not need cloud-provider credentials, Terraform state, or access to infrastructure APIs. The ECP is portable across cloud providers and on-premises Kubernetes without modification. Layer 1 and Layer 2 can be managed with any GitOps or IaC toolchain the customer prefers — Negotex is not prescriptive about either.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Not verifiable |
+
+**Evidence**
+
+- Concerns customer-owned infrastructure and the ECP operator; nothing in this repository implements or contradicts it.

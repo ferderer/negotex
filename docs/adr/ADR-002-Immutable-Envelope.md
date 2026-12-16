@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Implemented |
 | **Level** | 1 — Fundamental architecture |
 | **Relates to** | ADR-009 (Join), ADR-027 (Audit storage) |
 
@@ -25,14 +26,15 @@ A workflow engine needs a unit of execution that flows through the process graph
 
 ### Envelope structure
 
-The execution unit is `Envelope<T>` — an immutable record with a typed payload carried as `Map<String, Object>`:
+The execution unit is `Envelope` — an immutable record whose payload is a `Map<String, Object>`:
 
 ```java
-record Envelope<T>(
+record Envelope(
     String envelopeId,
     String processInstanceId,
     String processDefinitionId,
     String processVersion,
+    String previousEnvelopeHash,   // hash chain, ADR-028
     Instant createdAt,
     Instant nodeEnteredAt,
     Map<String, Object> payload  // defensive copy via Map.copyOf()
@@ -41,7 +43,7 @@ record Envelope<T>(
 
 `createdAt` records process-instance start time. `nodeEnteredAt` records entry into the current node, enabling per-node latency metrics without additional instrumentation.
 
-Operations on an envelope (`moveTo()`, `withPayload()`, `transform()`) return new instances. Mutation is not possible.
+Operations on an envelope (`withPayload()` for additive enrichment, `enterNode(HashChainStep)` for the node transition and hash chain) return new instances. Mutation is not possible.
 
 ### Payload model: additive enrichment
 
@@ -104,3 +106,19 @@ Jackson is used as a fallback converter for complex objects. The handler itself 
 **Separate typed context object (Temporal style):** Rejected — requires synchronisation for parallel branches, extra abstraction layer without solving the merge problem.
 
 **Event sourcing (all changes as events):** Rejected — excessive overhead for the common case; the audit trail in TimescaleDB already provides event sourcing at the infrastructure level.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Implemented |
+
+**Evidence**
+
+- `kits/java/runtime-api/src/main/java/dev/negotex/envelope/Envelope.java:21` immutable record with `Map.copyOf(payload)`; `withPayload` (additive enrichment) and `enterNode` return new instances.
+- `_hash` of the initial payload: `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/TriggerProcessor.java:47-52`; Join compares it: `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/JoinProcessor.java:106`.
+
+**Deviations and proposed changes**
+
+- The text showed `Envelope<T>`, `moveTo()` and `transform()`; the code has a non-generic record with `previousEnvelopeHash` (ADR-028) and `enterNode`. The ADR text was corrected on this date.

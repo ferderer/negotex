@@ -1,8 +1,8 @@
 # Negotex — System Architecture (arc42)
 
-**Version:** 1.0  
+**Version:** 1.1  
 **Status:** Living document — updated as architectural decisions are made  
-**ADR index:** [docs/adr/index.md](adr/index.md)
+**ADR index:** [docs/ADRs.md](ADRs.md)
 
 ---
 
@@ -75,7 +75,8 @@ Redpanda is a supported drop-in for Kafka in environments that prefer a lighter 
 ### 2.3 Conventions
 
 - Architectural decisions are recorded as ADRs in `docs/adr/`
-- Topic naming: `{processId}-v{version}.edge.{sourceNodeId}-to-{targetNodeId}`
+- Topic naming: `{processId}-v{version}.edge.{sourceNodeId}-to-{targetNodeId}` (edges) and `{processId}-v{version}.dlq.{nodeId}` (dead letter, ADR-042). No hyphen-separated segment of a node ID may equal `to`, and node IDs contain no dots (ADR-026)
+- Process definitions are YAML (single source of truth); BPMN is an import path via the project generator (ADR-041)
 - Handler references: Java qualified class name; F# `Namespace.Module.function`; Rust `crate::module::fn`
 - All envelope operations are immutable — handlers never receive a mutable reference
 
@@ -122,7 +123,7 @@ Completion hooks ◄──┤  Terminate node                 │
 | Valkey | Correlation state (Fork/Join counters, Wait queue) | Redis protocol (RESP) |
 | VictoriaMetrics | Metrics push | Prometheus remote-write |
 | Handler artifact store | JAR / DLL / binary retrieval | S3 / volume mount |
-| OSS console | Process definition deployment; read-only monitoring | HTTP/REST |
+| OSS console (Svelte SPA served by the runtime, ADR-040) | Deployment via `ops`; read-only monitoring | HTTP/REST, SSE |
 | Enterprise Control Plane | Runtime management, governance, multi-cluster | HTTP/REST (versioned API) |
 
 ---
@@ -148,13 +149,16 @@ A BPMN process definition compiles to an executable Kafka topology. The compiler
 |---|---|---|
 | No central orchestrator | Eliminates bottleneck and SPOF; each node type scales independently | ADR-001 |
 | Immutable envelope with map payload | Thread-safe, merge-verifiable, tamper-detectable via `_hash` | ADR-002 |
-| Unified infrastructure stack | Single code path; local = production | ADR-003 |
+| One runtime, composable adapters (presets Micro, Standard, PostgreSQL) | Single code path; only providers per role differ | ADR-003, ADR-046 |
 | Async state publishing | DB writes never block the hot path | ADR-004 |
 | Handlers as pure functions | Zero infrastructure dependencies; unit-testable without mocking | ADR-005 |
 | Nine orthogonal primitives | Complete BPMN coverage from a minimal, learnable set | ADR-006 |
 | Topic-per-edge naming | Explicit, inspectable topology; version isolation via topic namespace | ADR-026 |
 | Envelope hash chains | Tamper-evident audit trail without blockchain overhead | ADR-028 |
 | Execution contracts | Capability declarations validated at deployment, not at runtime | ADR-029 |
+| `ops` as shared compiler/deployment engine | One implementation for CLI, console and ECP; pure, testable compile stage; YAML as source of truth | ADR-041 |
+| Per-node DLQ with header-only failure metadata | Recoverable failures, redrive per instance, envelope and hash chain untouched | ADR-042 |
+| Console as Svelte 5 SPA with Texivia | One UI technology for OSS console and ECP; API-first | ADR-040 |
 
 ---
 
@@ -163,26 +167,26 @@ A BPMN process definition compiles to an executable Kafka topology. The compiler
 ### 5.1 Level 1 — System overview
 
 ```
-┌──────────────────────────────────────────────────────────────────┐
-│                          Negotex runtime                         │
-│                                                                  │
+┌─────────────────────────────────────────────────────────────────┐
+│                          Negotex runtime                        │
+│                                                                 │
 │  ┌─────────────┐   ┌─────────────────────────────────────────┐  │
 │  │   Process   │   │           Node processors               │  │
 │  │  compiler   │──▶│  Map │ Fork │ Join │ Choice │ Wait │ …  │  │
 │  └─────────────┘   └──────────────────┬──────────────────────┘  │
-│                                        │                         │
-│                              ┌─────────▼────────┐               │
-│                              │    Publisher      │               │
-│                              └─────────┬─────────┘               │
-└────────────────────────────────────────┼─────────────────────────┘
-                                         │
-         ┌───────────┬───────────────────┼───────────────┐
-         ▼           ▼                   ▼               ▼
+│                                       │                         │
+│                             ┌─────────▼────────┐                │
+│                             │    Publisher      │               │
+│                             └─────────┬─────────┘               │
+└───────────────────────────────────────┼─────────────────────────┘
+                                        │
+         ┌───────────┬──────────────────┼───────────────┐
+         ▼           ▼                  ▼               ▼
       Kafka      TimescaleDB           Valkey     VictoriaMetrics
    (transit)   (audit trail)      (correlation)   (observability)
 ```
 
-**Process compiler:** Reads a process definition (YAML), validates handler references, creates Kafka topics, generates the Runtime Manifest. Runs at deployment time, not at execution time.
+**Process compiler (`ops`, ADR-041):** Pipeline parse → resolve → compile → apply. Reads a YAML process definition, resolves handler artifacts and their descriptors, validates structure, handlers and contracts, then creates Kafka topics (edge and per-node DLQ topics) and generates the Runtime Manifest. The compile stage is a pure function; side effects occur only in apply. Runs at deployment time, not at execution time.
 
 **Node processors:** One processor instance per node. Stateless (except Join, Filter, Wait which use Valkey). Each processor consumes from its incoming Kafka topic(s), calls the handler, and delegates all outbound work to the Publisher.
 
@@ -206,12 +210,13 @@ Each primitive is a self-contained processor with defined edge structure and sta
 
 ### 5.3 Level 2 — Publisher internals
 
-The Publisher's `publish()` call orchestrates four infrastructure operations:
+The Publisher (ADR-025) has two methods, `publish(EnvelopeEvent)` and `commit()`:
 
-1. **Kafka write:** Resolve target node IDs to versioned topic names; produce envelope to each topic with `processInstanceId` as partition key.
-2. **Valkey update:** If the publishing node is Fork, increment the expected-branch counter at the downstream Join.
-3. **Audit event write (async):** Persist `EXITED` event with payload snapshot to TimescaleDB. Fire-and-forget.
-4. **Metrics emit:** Increment throughput counter; record processing latency to VictoriaMetrics.
+1. **Send (completion events):** produce the envelope to each target topic through the transport, with `processInstanceId` as partition key.
+2. **Audit event write (async):** persist the event (`node_completions`, `node_failures` or `process_terminations`) to TimescaleDB. Fire-and-forget (ADR-027).
+3. **Commit:** acknowledge the incoming delivery to the transport (Kafka: offset commit) after processing and correlation cleanup.
+
+Throughput and latency metrics for VictoriaMetrics are planned and not implemented yet.
 
 ### 5.4 Level 2 — Envelope
 
@@ -245,17 +250,15 @@ External caller
 Trigger processor
   1. createPayload(request)         ← TriggerHandler
   2. compute _hash
-  3. create Envelope (envelopeId, processInstanceId, ...)
-  4. persist STARTED event (async)
-  5. publish(envelope, ["validate"])
+  3. create Envelope with genesis hash (envelopeId, processInstanceId, ...)
+  4. publish(completion event) → topic start-to-validate + async audit row
       │
       ▼ Kafka topic: loan-app-v1.3.0.edge.start-to-validate
 Map processor (validate)
-  1. persist ENTERED event (async)
-  2. extract typed input from payload
-  3. validate(input)                ← TaskHandler
-  4. enrich payload with result
-  5. publish(envelope, ["credit-check"])
+  1. extract typed input from payload
+  2. validate(input)                ← TaskHandler
+  3. enrich payload with result, advance hash chain
+  4. publish(completion event) → topic validate-to-credit-check + async audit row
       │
       ▼ Kafka topic: loan-app-v1.3.0.edge.validate-to-credit-check
 … (continues through graph) …
@@ -263,9 +266,8 @@ Map processor (validate)
       ▼ Kafka topic: loan-app-v1.3.0.edge.decision-to-end
 Terminate processor
   1. onTerminate(payload)           ← TerminateHandler (optional)
-  2. persist END event with full payload (long-retention record)
-  3. delete Valkey state for processInstanceId
-  4. notify completion listeners
+  2. hash the final payload into the chain
+  3. publish(termination event) → process_terminations (long-retention record)
 ```
 
 ### 6.2 Parallel branch — Fork/Join
@@ -318,7 +320,8 @@ Deploy v1.3.0 alongside v1.2.0:
   3. Trigger node for v1.2.0 is paused — no new instances start on v1.2.0
   4. In-flight v1.2.0 instances continue on v1.2.0 topics until complete
   5. Monitor: instanceRepo.countActive("loan-app", "1.2.0")
-  6. When count == 0: remove v1.2.0 processors, delete v1.2.0 topics
+     (instances parked in a DLQ count as active, ADR-042)
+  6. When count == 0 and all v1.2.0 DLQ topics are empty: remove v1.2.0 processors, delete v1.2.0 topics
 ```
 
 ---
@@ -339,6 +342,8 @@ services:
       KAFKA_BROKERS: kafka:9092
       TIMESCALEDB_URL: jdbc:postgresql://timescaledb:5432/negotex
       VALKEY_URL: valkey:6379
+    ports:
+      - "8080:8080"   # REST API and OSS console (static assets, ADR-040)
     volumes:
       - ./handlers/loan-app.jar:/handlers/loan-app.jar
       - ./config/loan-app.yaml:/config/loan-app.yaml
@@ -354,11 +359,6 @@ services:
 
   victoriametrics:
     image: victoriametrics/victoria-metrics:latest
-
-  oss-console:
-    image: negotex/oss-console:latest
-    ports:
-      - "8080:8080"
 ```
 
 ### 7.2 Enterprise edition (Kubernetes)
@@ -420,20 +420,9 @@ Each runtime communicates via the shared Kafka topology. Language choice is a no
 
 ### 8.1 Audit trail and compliance
 
-Every node transition writes an `EnvelopeEvent` (ENTERED, EXITED, FAILED, END) to TimescaleDB asynchronously. The `END` event from the Terminate node carries the complete final payload and is the primary record for compliance queries.
+TimescaleDB writes audit events asynchronously to `node_completions`, `node_failures` or `process_terminations` (ADR-027). There is no ENTERED event. The termination record from the Terminate node is the primary record for compliance queries. Every row carries `handler_version` and `envelope_hash`, but not all inputs needed to recompute the hash chain (8.2).
 
-**Content-addressable deduplication:** Payload attributes ≥ 256 bytes are deduplicated via SHA-256 hash. Each `envelope_events` row stores small attributes inline and large attributes as hash references to `payload_attributes`. A 10-node process that carries a 1 KB base payload through all nodes stores one copy of that payload, not ten.
-
-**Retention classification:** Every event record carries compact bitfield metadata:
-- `classification_flags` (32-bit): data category — `ACCOUNTING`, `AML`, `PII`, `FINANCIAL`, `AUDIT_LOG`, etc.
-- `security_flags` (16-bit): confidentiality level
-- `anchor_flags` (16-bit): when retention duration starts (event time, contract end, fiscal year end, etc.)
-- `lifecycle_flags` (16-bit): current state — `ACTIVE`, `LEGAL_HOLD`, `PENDING_DELETION`, `REDACTED`
-- `jurisdictions` (text array): multi-jurisdiction support
-
-A `RetentionPolicyProvider` SPI resolves flag combinations to concrete retention periods per jurisdiction. Retention decisions are logged to `retention_decisions` for audit purposes.
-
-**GDPR erasure:** PII attributes in `payload_attributes` are redacted by setting `REDACTED` in `lifecycle_flags` and replacing `attr_value` with a tombstone. The audit trail structure (hashes, timestamps, event shape) is preserved.
+Retention classification columns exist in every table. Payload deduplication, retention policy and GDPR erasure are designed but not implemented: see [audit payload store](design/audit-payload-store.md).
 
 ### 8.2 Envelope hash chains
 
@@ -448,7 +437,7 @@ EnvelopeHash = SHA-256(
 )
 ```
 
-The Audit Verifier consumer reads a process instance's event chain from TimescaleDB and recomputes each hash. Any tampering — deletion, reordering, or modification of records — breaks the chain at the tampered point. Verification runs on-demand or as a continuous background consumer.
+The planned Audit Verifier will recompute transition hashes from their original inputs and check predecessor links. The current TimescaleDB audit trail does not retain those inputs.
 
 ### 8.3 Execution contracts
 
@@ -482,14 +471,14 @@ Each node declares its consistency model:
 - **`deterministic`:** Pure function — same input always produces same output. No network calls, no time-dependent behaviour. The node processor may enforce this by restricting the handler's execution environment.
 - **`eventual`:** Side effects are permitted. Idempotency is the handler author's responsibility.
 
-**Audit Certification Mode** (deployment flag): All nodes must declare `deterministic`. Any `eventual` node blocks deployment. In this mode, every process instance is fully reproducible from the TimescaleDB audit trail.
+**Audit Certification Mode** (deployment flag): All nodes must declare `deterministic`. Any `eventual` node blocks deployment. Deterministic execution is a prerequisite for replay, but the current TimescaleDB audit trail alone is not sufficient to reproduce an instance.
 
 ### 8.5 Error handling
 
 | Scenario | Handling |
 |---|---|
-| Handler throws exception | Processor catches, persists `FAILED` event, retries per retry policy |
-| Retry budget exhausted | Envelope routed to Dead Letter Queue (DLQ) topic |
+| Handler throws exception | Processor catches, persists a `FAILED` event per attempt, retries in process with bounded backoff per retry policy (ADR-042) |
+| Retry budget exhausted | Envelope routed to the node's DLQ topic `{processId}-v{version}.dlq.{nodeId}` with failure headers; recoverable via redrive (ADR-042) |
 | Join branch permanently lost | Join never fires; process-level timeout triggers cleanup |
 | Condition evaluation fails | Envelope routed to DLQ |
 | Publisher write fails (Kafka) | Publisher retries with exponential backoff; envelope held in memory |
@@ -502,7 +491,7 @@ Each node declares its consistency model:
 - Processing latency per node (p50, p95, p99) — derived from `nodeEnteredAt` on each envelope
 - Kafka consumer lag per topic — primary scaling signal
 - Valkey key count (Join/Wait pending state size)
-- DLQ depth per process
+- DLQ depth per node (`dlq.{nodeId}`)
 
 **Audit queries (TimescaleDB):**
 - Process instance history: all events for a `processInstanceId`, ordered by timestamp
@@ -510,25 +499,25 @@ Each node declares its consistency model:
 - Failed instances: all instances with at least one `FAILED` event
 - Retention sweep: events with `retention_until < NOW()` eligible for deletion
 
-**OSS console:** Read-only monitoring of running instances, process topology view, live consumer lag per node. Direct process definition deployment (no Enterprise Control Plane required).
+**OSS console:** Svelte 5 SPA served from the runtime (ADR-040). Read-only monitoring of running instances, process topology view, live consumer lag and DLQ depth per node. Direct process definition deployment through `ops` (no Enterprise Control Plane required).
 
 ---
 
 ## 9. Architecture Decisions
 
-All architecture decisions are recorded as individual ADRs. See [`docs/adr/index.md`](adr/index.md) for the complete index organised by level.
+All architecture decisions are recorded as individual ADRs. See [`docs/ADRs.md`](ADRs.md) for the complete index organised by level.
 
 **Summary by level:**
 
 | Level | ADRs | Focus |
 |---|---|---|
-| 1 — Fundamental | ADR-001 to ADR-004 | Orchestrator-free design, immutable envelope, unified stack, async publishing |
+| 1 — Fundamental | ADR-001 to ADR-004 | Orchestrator-free design, immutable envelope, infrastructure stacks, async publishing |
 | 2 — Node processing | ADR-005 to ADR-017 | Handler model, nine primitives, conditions, plugin architecture |
 | 3 — Multilanguage | ADR-018 to ADR-023 | Language kits, runtime assignment, packaging, zero-downtime versioning |
-| 4 — Infrastructure | ADR-024 to ADR-027 | Java/Kafka baseline, Publisher interface, topic naming, audit storage |
+| 4 — Infrastructure | ADR-024 to ADR-027, ADR-041 to ADR-044 | Java/Kafka baseline, Publisher interface, topic naming, audit storage, `ops` engine, retry/DLQ, transport and persistence abstraction |
 | 5 — Compliance | ADR-028 to ADR-030 | Hash chains, execution contracts, consistency contracts |
-| 6 — Business | ADR-031 to ADR-033 | Open-core model, console vs CP, pricing |
-| 7 — Tooling | ADR-034 to ADR-036 | Project generator, distribution, console UI architecture |
+| 6 — Business | ADR-031, ADR-032, ADR-037, ADR-038 | Open-core model, console vs CP, Kubernetes Operator, infrastructure split |
+| 7 — Tooling | ADR-034, ADR-035, ADR-039, ADR-040 | Project generator, distribution, ECP UI/CLI distribution, console UI |
 
 ---
 
@@ -549,7 +538,7 @@ All architecture decisions are recorded as individual ADRs. See [`docs/adr/index
 
 - **Handler isolation:** Any handler that imports a Negotex infrastructure class fails the CI build.
 - **Hot path DB access:** Any processor that calls TimescaleDB synchronously in its `process()` method fails the architecture fitness test.
-- **Topic naming compliance:** Any topic name that does not match `{processId}-v{version}.edge.{source}-to-{target}` is rejected by the process compiler.
+- **Topic naming compliance:** Any topic name that does not match the edge pattern `{processId}-v{version}.edge.{source}-to-{target}` or the DLQ pattern `{processId}-v{version}.dlq.{nodeId}` is rejected by the process compiler.
 
 ---
 
@@ -563,6 +552,8 @@ All architecture decisions are recorded as individual ADRs. See [`docs/adr/index
 | Valkey data loss (Wait/Join state) | Low (Valkey AOF) | High | Valkey AOF persistence enabled; periodic RDB snapshots; Valkey Sentinel / Cluster for HA |
 | Handler version mismatch in hash chain | Low | Medium | `handlerVersion` tracked per node in Runtime Manifest; version is immutable once deployed |
 | Large payload memory pressure at Fork | Medium | Medium | Payload size limit enforced by Publisher; large binary data stored by reference (not inline) |
+| DLQ payloads outside GDPR erasure | Medium | Medium | DLQ retention bounded (default 14 days) and not longer than the shortest erasure SLA (ADR-042) |
+| Join waits on a branch parked in a DLQ | Medium | Medium | Valkey TTL longer than DLQ retention; compiler warning; redrive per instance (ADR-042) |
 
 **Technical debt:**
 
@@ -603,6 +594,9 @@ All architecture decisions are recorded as individual ADRs. See [`docs/adr/index
 | **Execution contract** | Combination of a node's governance policy and a handler's capability declaration. Validated at deployment time. |
 | **Consistency contract** | Per-node declaration: `deterministic` (pure function, reproducible) or `eventual` (side effects permitted). |
 | **Audit Certification Mode** | Deployment flag requiring all nodes to declare `deterministic`. Enables full process replay verification. |
-| **DLQ (Dead Letter Queue)** | Kafka topic receiving envelopes that exhausted their retry budget. Requires manual intervention. |
+| **DLQ (Dead Letter Queue)** | Per-node Kafka topic (`{processId}-v{version}.dlq.{nodeId}`) receiving envelopes that exhausted their retry budget. The envelope is unchanged; failure metadata travels in headers. Requires manual intervention or redrive (ADR-042). |
+| **Redrive** | Republishing a DLQ message to its origin edge topic after the cause was fixed; recorded as a `REDRIVEN` audit event (ADR-042). |
+| **`ops`** | Process compiler and deployment engine (parse → resolve → compile → apply). Shared by CLI, console and ECP (ADR-041). |
+| **Edge ID** | `{sourceNodeId}-to-{targetNodeId}`; the segment after `edge.` in an edge topic name (ADR-026). |
 | **Drain-and-switch** | Zero-downtime deployment strategy: new version starts on new topics; old version drains until all in-flight instances complete. |
 | **Processor kit** | Language-specific SDK implementing the Negotex processor protocol (Kafka, Valkey, TimescaleDB, VictoriaMetrics clients + handler invocation). Available for Java, F# (Phase 2), Rust (Phase 3). |

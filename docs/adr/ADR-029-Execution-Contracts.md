@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Proposed |
+| **Implementation** | Partial |
 | **Level** | 5 — Compliance features |
 | **Priority** | PoC phase |
 | **Relates to** | ADR-005 (handler model), ADR-017 (handler plugin architecture) |
@@ -69,3 +70,18 @@ Runtime enforcement of `allowedExternalCalls` (actually blocking calls to non-de
 **Negative:**
 - Governance policy correctness depends on the handler author being honest about what their handler does. Incorrect declarations are caught only if runtime enforcement is active.
 - Runtime enforcement is declaration-only in the PoC — full sandboxing is deferred to the Enterprise Control Plane.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Partial |
+
+**Evidence**
+
+- `GovernancePolicy` and `GovernanceDefinition` exist in the model; a DIRTY handler without governance policy is rejected (`kits/java/runtime/src/main/java/dev/negotex/runtime/handler/HandlerLoader.java:47`).
+
+**Deviations and proposed changes**
+
+- Enforcement of declared capabilities is not implemented. Planned for the next phase (maintainer, 2026-11-09).

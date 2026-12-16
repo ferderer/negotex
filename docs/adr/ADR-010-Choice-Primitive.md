@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Partial |
 | **Level** | 2 — Node processing |
 | **BPMN equivalent** | Exclusive Gateway (diverging) |
 
@@ -47,3 +48,18 @@ interface ChoiceHandler {
 ## Consequences
 
 Exactly-one semantics are enforced by the processor: if a handler returns an unknown edge ID, the processor throws rather than silently dropping the envelope. Condition evaluation failure routes the envelope to the DLQ.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Partial |
+
+**Evidence**
+
+- `kits/java/api/src/main/java/dev/negotex/handler/ChoiceHandler.java:11`, `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/ChoiceProcessor.java:14`; the chosen edge (or `default`) goes into the hash chain.
+
+**Deviations and proposed changes**
+
+- Only the `handler` strategy exists. Searched `kits/java/runtime` and `kits/java/api` for `expression` and `script-`: no hits.

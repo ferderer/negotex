@@ -2,7 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | Accepted (amended) |
+| **Status** | Accepted |
+| **Implementation** | Not implemented |
 | **Level** | 3 — Multilanguage & runtime |
 | **Relates to** | ADR-026 (topic naming), ADR-042 (retry and DLQ) |
 
@@ -56,7 +57,13 @@ A `gradual-rollout` strategy (percentage-based traffic split between versions) i
 - Long-running instances extend the drain window; `drainTimeout` is a safety valve, not a substitute for appropriate process timeouts.
 - Instances parked in a DLQ keep an old version alive until they are redriven or discarded.
 
-## Amendment history
+## Validation
 
-- Topic naming corrected from `edge-{edgeId}` to the ADR-026 scheme, matching the implementation.
-- DLQ handling added (ADR-042).
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Not implemented |
+
+**Evidence**
+
+- Searched `kits/` and `ops/` for drain, pause and migration logic: no hits. Versioned topic names are implemented (ADR-026).

@@ -1,8 +1,9 @@
-﻿# ADR-039 — ECP UI and CLI functional distribution
+# ADR-039 — ECP UI and CLI functional distribution
 
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Not verifiable |
 | **Level** | 7 — Tooling |
 | **Relates to** | ADR-037 (Kubernetes Operator), ADR-038 (infrastructure split), ADR-034 (project generator) |
 
@@ -40,3 +41,14 @@ The OSS CLI (`negotex`, distributed via SDKMAN — ADR-035) covers project gener
 ## Consequences
 
 Teams with strict GitOps requirements can adopt the Enterprise Control Plane without abandoning their existing workflows — the UI is additive, not mandatory. Compliance Officers and Operations personas, who are UI-first, are not affected by how Platform Engineers choose to manage manifests. The clean separation between the two CLIs maintains the IP boundary: the OSS CLI contains no Enterprise logic.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Not verifiable |
+
+**Evidence**
+
+- Concerns the closed-source ECP UI and CLI; not part of this repository.

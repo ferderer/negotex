@@ -2,7 +2,8 @@
 
 | | |
 |---|---|
-| **Status** | Accepted (amended) |
+| **Status** | Accepted |
+| **Implementation** | Not implemented |
 | **Level** | 6 — Business & product |
 | **Relates to** | ADR-040 (console UI), ADR-041 (ops) |
 
@@ -16,8 +17,15 @@ A shared Apache 2.0 component library, maintained as its own package, provides c
 
 ## Consequences
 
-OSS users have a functional, useful console without any commercial dependency. The Enterprise Control Plane upgrade path is clear — same technology, same component vocabulary, additional capabilities. Both shells now use one UI technology, which removes the main cost named in the earlier version of this ADR (two UI stacks); what remains is maintaining two shells over one API.
+OSS users have a functional, useful console without any commercial dependency. The Enterprise Control Plane upgrade path is clear — same technology, same component vocabulary, additional capabilities. Both shells use one UI technology; what remains is maintaining two shells over one API.
 
-## Amendment history
+## Validation
 
-- Okygraph SSR with Svelte islands replaced by a Svelte 5 SPA with Texivia (ADR-040).
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Not implemented |
+
+**Evidence**
+
+- No console in the repository: searched for `*.svelte` and `package.json`: none. The REST API exists only as an OpenAPI draft (`protocol/openapi/negotex-api.yaml`).

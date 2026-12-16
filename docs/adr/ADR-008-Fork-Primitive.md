@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Implemented |
 | **Level** | 2 — Node processing |
 | **BPMN equivalent** | Parallel Gateway (diverging) |
 
@@ -38,3 +39,14 @@ void process(Envelope envelope) {
 ## Consequences
 
 Fork has no error conditions of its own. Partial fan-out (some topics published, some not) is handled by Kafka's at-least-once delivery guarantees. The paired Join node tracks expected envelope count and will not proceed until all branches arrive.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Implemented |
+
+**Evidence**
+
+- `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/ForkProcessor.java:8`; chain step `HashChainStep.fork` (`kits/java/runtime-api/src/main/java/dev/negotex/envelope/HashChainStep.java`).

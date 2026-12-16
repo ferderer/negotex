@@ -3,14 +3,13 @@
 | | |
 |---|---|
 | **Status** | Proposed |
+| **Implementation** | Not implemented |
 | **Level** | 7 — Tooling |
-| **Supersedes** | ADR-036 |
-| **Amends** | ADR-032 |
-| **Relates to** | ADR-041 (ops), ADR-039 (ECP UI/CLI distribution) |
+| **Relates to** | ADR-032 (OSS console vs Enterprise CP), ADR-041 (ops), ADR-039 (ECP UI/CLI distribution) |
 
 ## Context
 
-ADR-036 chose Okygraph (server-side rendering) with Svelte islands for the OSS console. Its rationale was a showcase for the engine, a small initial payload, and a no-JS fallback. The console is an internal operations tool: search-engine visibility is irrelevant, the interesting views (instance timeline, topology, live lag) are interactive anyway, and the no-JS fallback has no target audience. Two UI technologies (Okygraph for OSS, Svelte for the ECP) were the principal cost identified in ADR-032.
+The console is an internal operations tool: search-engine visibility is irrelevant, the interesting views (instance timeline, topology, live lag) are interactive, and a no-JavaScript fallback has no target audience. Server-side rendering with a custom template engine (Okygraph) plus Svelte islands for the OSS console and Svelte for the ECP would mean two UI technologies, which is the principal cost named in ADR-032. A showcase for the template engine does not outweigh one technology across both shells.
 
 ## Decision
 
@@ -23,7 +22,7 @@ The OSS console is a single-page application built with **Svelte 5** (runes) and
 - The shared Apache 2.0 component library is created as its own package from the start and is used by both the OSS console and the Enterprise Control Plane (ADR-032).
 - Okygraph remains in use for negotex.dev and the documentation, where server-side rendering and SEO matter.
 
-Dropped from ADR-036: the no-JS fallback and the claim of a minimal JavaScript footprint.
+There is no no-JavaScript fallback. The JavaScript footprint is that of a SPA, not minimal.
 
 ## Consequences
 
@@ -36,3 +35,14 @@ Dropped from ADR-036: the no-JS fallback and the claim of a minimal JavaScript f
 - Larger initial JavaScript payload than SSR.
 - Console and API must be versioned together; breaking API changes affect the static bundle shipped inside the JAR.
 - Texivia becomes a dependency of the console and must be kept compatible with its requirements.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Not implemented |
+
+**Evidence**
+
+- No frontend in the repository (searched `*.svelte`, `package.json`): none.

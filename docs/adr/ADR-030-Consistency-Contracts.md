@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Proposed |
+| **Implementation** | Partial |
 | **Level** | 5 — Compliance features |
 | **Priority** | PoC phase |
 | **Relates to** | ADR-005 (handler model), ADR-028 (hash chains), ADR-029 (execution contracts) |
@@ -72,6 +73,7 @@ When enabled:
 - All nodes must declare `consistency: deterministic` (or be `mode: pure`).
 - Any `eventual` node blocks deployment.
 - Any `dirty` node without a `deterministic` declaration blocks deployment.
+- The deployment must offer the `transactional` audit write mode (ADR-044, ADR-046); otherwise deployment is blocked.
 - The runtime verifies the hash chain (ADR-028) after each process instance completes, confirming that replay would produce identical results.
 
 In Audit Certification Mode, a regulator can replay any historical process instance from the TimescaleDB audit trail and verify that the output matches the original.
@@ -87,3 +89,18 @@ In Audit Certification Mode, a regulator can replay any historical process insta
 **Negative:**
 - `DIRTY` + `deterministic` is hard to verify without running the handler under controlled conditions. Enforcement is declaration-only in the PoC.
 - Audit Certification Mode excludes all `eventual` handlers — any process that calls an external service cannot be certified. This is intentional: certification and external calls are incompatible.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Partial |
+
+**Evidence**
+
+- `kits/java/runtime-api/src/main/java/dev/negotex/manifest/ConsistencyContract.java:13`, used in `NodeManifest` and `NodeDefinition`; `consistency` is in the process schema.
+
+**Deviations and proposed changes**
+
+- The rules on retry, redrive and the hash chain that depend on the declaration are not implemented. Planned for the next phase (maintainer, 2026-11-09).

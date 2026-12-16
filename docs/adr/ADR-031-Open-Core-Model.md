@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Not verifiable |
 | **Level** | 6 — Business & product |
 
 ## Decision
@@ -20,3 +21,14 @@ A stable interface contract between the OSS runtime and the Enterprise Control P
 ## Consequences
 
 Adoption without licence friction. Enterprise features motivate organisations that outgrow the community capabilities to upgrade rather than fork. The clean IP boundary allows the Enterprise Control Plane to be closed-source without contaminating the Apache 2.0 core.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Not verifiable |
+
+**Evidence**
+
+- `LICENSE` is Apache License 2.0. The Enterprise Control Plane is not part of this repository.

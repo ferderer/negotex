@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Partial |
 | **Level** | 3 — Multilanguage & runtime |
 
 ## Decision
@@ -15,7 +16,7 @@ Process definitions include a `runtimes` section that names the runtime instance
 | F# | `Namespace.Module.functionName` |
 | Rust | `crate::module::function_name` |
 
-The OSS console validates handler reference consistency at deployment time: every node's handler must exist in the runtime it references, and the runtime's language must match the handler reference format.
+`ops` (ADR-041) validates handler reference consistency at deployment time: every node's handler must exist in the runtime it references, and the runtime's language must match the handler reference format.
 
 **Process definition excerpt:**
 ```yaml
@@ -42,3 +43,18 @@ nodes:
 ## Consequences
 
 Teams can deploy different nodes in different languages within the same process. Handler validation at deployment prevents runtime failures caused by missing or misspelled handler references. The console is the single point of validation — runtimes themselves trust that the manifest they receive is correct.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Partial |
+
+**Evidence**
+
+- The `runtimes` section is part of the canonical schema (`protocol/process-definition.schema.json:11`) and the model (`kits/java/runtime-api/src/main/java/dev/negotex/definition/RuntimeInstanceDefinition.java`).
+
+**Deviations and proposed changes**
+
+- No validation of handler references against runtimes: `ops` has only the structure codes `NTX-S001`, `NTX-S002`, `NTX-S010` (searched `ops/`). Planned in `ops` (ADR-041).

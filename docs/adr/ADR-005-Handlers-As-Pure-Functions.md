@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Partial |
 | **Level** | 2 — Node processing |
 | **Relates to** | ADR-002 (Envelope), ADR-006 (Node primitives), ADR-029 (Execution contracts), ADR-030 (Consistency contracts) |
 
@@ -106,3 +107,19 @@ At deployment, the process compiler validates mode against the node's governance
 - Spring context is required for `DIRTY` handler instantiation — the runtime has a Spring dependency that pure deployments don't strictly need.
 - Handlers cannot access envelope metadata (correlation ID, timestamps) in either mode — this is intentional.
 - Cross-cutting concerns (logging, metrics) are injected by the processor wrapper, not written into the handler.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Partial |
+
+**Evidence**
+
+- Handler interfaces: `kits/java/api/src/main/java/dev/negotex/handler/TaskHandler.java:14`, `ChoiceHandler.java:11`, `FilterHandler.java:12`, `WaitHandler.java:14`, `TriggerHandler.java:12`, `TerminateHandler.java:11`.
+- PURE via no-arg constructor and DIRTY via `AutowireCapableBeanFactory.createBean`: `kits/java/runtime/src/main/java/dev/negotex/runtime/handler/HandlerLoader.java:18-21,111`. A DIRTY handler without governance policy is rejected: `HandlerLoader.java:47`, `kits/java/runtime-api/src/main/java/dev/negotex/error/NegotexRuntimeError.java:29`.
+
+**Deviations and proposed changes**
+
+- The annotation `@NegotexHandler(Mode.PURE|DIRTY)` shown above does not exist. Searched `kits/` for `@interface NegotexHandler`: no hits; the annotation processor handles only `PayloadInput`, `PayloadOutput` and `PayloadKey` (`kits/java/annotation-processor/src/main/java/dev/negotex/apt/NegotexAnnotationProcessor.java:43-46`). The mode is read only from the runtime manifest (`kits/java/runtime-api/src/main/java/dev/negotex/manifest/NodeManifest.java:28`, `HandlerLoader.java:60`); neither `protocol/process-definition.schema.json` nor `protocol/handler-descriptor.schema.json` has a `mode` field. Who declares the mode (annotation or process definition, see ADR-029) is open.

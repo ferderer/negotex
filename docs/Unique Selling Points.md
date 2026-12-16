@@ -1,4 +1,4 @@
-﻿# Negotex — Unique Selling Points
+# Negotex — Unique Selling Points
 
 Internal reference for positioning, marketing, sales conversations, and content creation.
 
@@ -56,7 +56,9 @@ Negotex maps BPMN concepts directly to execution primitives with no translation 
 | Intermediate Event | Wait |
 | Start / End Event | Trigger / Terminate |
 
-**Who cares:** Regulated industries where BPMN process definitions are submitted to regulators or auditors. Teams that model in BPMN and want the model to be the truth, not a diagram that gets thrown away after implementation.
+The executable process definition is YAML, imported once from BPMN by the project generator. Its structure mirrors the BPMN model one-to-one, and a drift check (planned) reports where the two diverge.
+
+**Who cares:** Teams that model in BPMN and want the execution model to follow the diagram concept for concept. Regulated industries where BPMN is a design and compliance artefact — with the caveat that the YAML definition, not the BPMN file, is the artefact of record.
 
 ---
 
@@ -139,7 +141,7 @@ Swap Kafka for Google Pub/Sub. Swap TimescaleDB for Oracle. One Maven dependency
 | | Negotex | Camunda 8 | Temporal | Conductor |
 |---|---|---|---|---|
 | No central orchestrator | ✅ | ❌ | ❌ | ❌ |
-| Native BPMN execution | ✅ | ✅ | ❌ | Partial |
+| BPMN-concept execution model | ✅ | ✅ | ❌ | Partial |
 | Cryptographic audit trail | ✅ | ❌ | ❌ | ❌ |
 | Deployment-time capability validation | ✅ | ❌ | ❌ | ❌ |
 | Handlers as pure functions | ✅ | ❌ | Partial | ❌ |

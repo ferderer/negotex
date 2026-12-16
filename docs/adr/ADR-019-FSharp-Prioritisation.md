@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Not implemented |
 | **Level** | 3 — Multilanguage & runtime |
 
 ## Decision
@@ -18,3 +19,14 @@ The F#/.NET processor kit is prioritised for Phase 2, before Go and Rust.
 | `negotex-java` | 1 (current) | Enterprise Java shops |
 | `negotex-fsharp` | 2 | Financial services — quant, risk, compliance |
 | `negotex-rust` | 3 | Systems-level and security-critical nodes |
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Not implemented |
+
+**Evidence**
+
+- `kits/` contains only `java`. This ADR is a roadmap decision for the next kits.

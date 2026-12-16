@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Implemented |
 | **Level** | 2 — Node processing |
 | **BPMN equivalent** | Service Task, Script Task, Business Rule Task |
 
@@ -22,12 +23,12 @@ interface TaskHandler<I, O> {
 
 **Processor lifecycle:**
 1. Receive envelope from incoming Kafka topic.
-2. Persist `ENTERED` event (async).
-3. Extract typed input from payload.
-4. Call handler: `input → output`.
-5. Produce enriched payload: original payload + output attribute.
-6. Publish outgoing envelope to Kafka.
-7. Persist `EXITED` event (async).
+2. Extract typed input from payload.
+3. Call handler: `input → output`.
+4. Produce enriched payload: original payload + output attribute.
+5. Advance the hash chain (ADR-028).
+6. Publish the completion event: the outgoing envelope goes to the target topic and the audit row is persisted asynchronously (ADR-025, ADR-027).
+7. Commit the incoming offset.
 
 **Process definition:**
 ```yaml
@@ -44,3 +45,14 @@ interface TaskHandler<I, O> {
 ## Consequences
 
 Map is the most common node type. Because the handler is a pure function, it is unit-testable without infrastructure and deterministic by design — making it compatible with Audit Certification Mode (ADR-030).
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Implemented |
+
+**Evidence**
+
+- `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/MapProcessor.java:12-50`: extract, handle, insert, advance hash chain, publish, commit.

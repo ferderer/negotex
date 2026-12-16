@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Partial |
 | **Level** | 3 — Multilanguage & runtime |
 
 ## Decision
@@ -36,3 +37,17 @@ runtimes:
 
 Mode 1 is the default for iterative development — handler changes deploy in seconds without a Docker build pipeline. Mode 2 is preferred for production compliance environments where image provenance and immutability are audited.
 
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Partial |
+
+**Evidence**
+
+- Handlers are loaded from the classpath: `kits/java/runtime/src/main/java/dev/negotex/runtime/handler/HandlerLoader.java:46`.
+
+**Deviations and proposed changes**
+
+- Mounted volume, S3 URL and custom-image modes are not implemented (searched `kits/java/runtime` for `s3://` and artifact locations).

@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Partial |
 | **Level** | 2 — Node processing |
 | **BPMN equivalent** | Inclusive Gateway (diverging) |
 
@@ -37,3 +38,18 @@ interface FilterHandler {
 ## Consequences
 
 A downstream Join paired with a Filter reads the activated-edges record from Valkey to determine its expected branch count (rather than using a fixed `expectedBranches` value). The `processInstanceId + filterNodeId` key is the correlation handle. TTL rules follow the same pattern as Join state.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Partial |
+
+**Evidence**
+
+- `kits/java/api/src/main/java/dev/negotex/handler/FilterHandler.java:12`, `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/FilterProcessor.java:13`: handler returns the edge set, zero edges is valid and nothing is sent.
+
+**Deviations and proposed changes**
+
+- The activated-edges record in Valkey and the Join that reads it are not implemented: `FilterProcessor` uses no correlation store, and `ops/ops-compiler/.../StructureValidator.java:23` states that split/join pairing is not covered. TODO (maintainer, 2026-11-09, to be reviewed carefully): implement the pairing, or change the ADR to a stateless Filter.

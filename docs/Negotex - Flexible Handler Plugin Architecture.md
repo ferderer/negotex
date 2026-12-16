@@ -1746,7 +1746,7 @@ Temporal's neues UI (mit "dark magic" liveness, animierten pending lines und rea
         *   Logs/Metrics: "Zero failed instances during switch".
 4.  **45–60 Sek: Outro**
     *   "ECP: Real-time Pulsing Graph, Deep Metrics + sichere Updates. Für Mission-Critical Workflows."
-    *   Call-to-Action: Logo, "Early Access? DM @VadimFerderer" oder Link.
+    *   Call-to-Action: Logo, "Early Access?" mit Link.
 
 **Technische Umsetzungstipps (für den PoC-Video):**
 

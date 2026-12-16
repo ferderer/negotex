@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Partial |
 | **Level** | 3 — Multilanguage & runtime |
 
 ## Decision
@@ -28,3 +29,18 @@ Each language's processor kit communicates directly with Kafka, Valkey, and Time
 **Negative:**
 - Each processor kit must implement the full Negotex protocol (topic naming, envelope format, correlation semantics). This is significant up-front investment per language.
 - Protocol evolution must be backward-compatible across all kits simultaneously.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Partial |
+
+**Evidence**
+
+- The Java kit is first-class and talks to Kafka, Valkey and TimescaleDB directly (`kits/java/`).
+
+**Deviations and proposed changes**
+
+- No other language kit exists in the repository (`kits/` contains only `java`). Metrics (VictoriaMetrics) are only a manifest URL (`kits/java/runtime-api/src/main/java/dev/negotex/manifest/InfrastructureManifest.java:48`), no client.

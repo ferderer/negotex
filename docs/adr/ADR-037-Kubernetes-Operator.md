@@ -1,8 +1,9 @@
-﻿# ADR-037 — Kubernetes Operator as Enterprise Control Plane component
+# ADR-037 — Kubernetes Operator as Enterprise Control Plane component
 
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Not verifiable |
 | **Level** | 6 — Business & product |
 | **Relates to** | ADR-031 (open-core model), ADR-038 (infrastructure split), ADR-039 (ECP UI/CLI distribution) |
 
@@ -47,3 +48,14 @@ Each runtime Pod receives a `vmagent` sidecar container. The Operator generates 
 ## Consequences
 
 The IP boundary established in ADR-031 is preserved: the OSS runtime JAR and the Operator are independent; the Operator adds no capability to the OSS runtime itself. Platform Engineers on the customer side retain full control of cluster infrastructure — Node provisioning, labelling, and taint configuration are their responsibility. The ECP reads Node labels as discovery input but never creates or modifies Nodes.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Not verifiable |
+
+**Evidence**
+
+- The operator is part of the closed-source Enterprise Control Plane and not in this repository. The OSS side of the boundary is verified: the repository only offers Docker Compose, no operator or CRD (searched `kits/`, `ops/` and `protocol/` for CRD and operator code: none).

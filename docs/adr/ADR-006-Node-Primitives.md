@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Partial |
 | **Level** | 2 — Node processing |
 | **Relates to** | ADR-007 through ADR-015 (individual primitives) |
 
@@ -40,3 +41,19 @@ Design principles applied:
 
 **Negative:**
 - Some higher-level BPMN constructs (e.g. event-based gateways) require composition of multiple primitives — the process definition is slightly more verbose than a native BPMN representation.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Partial |
+
+**Evidence**
+
+- One processor per primitive: `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/` (Map, Fork, Join, Choice, Merge, Filter, Wait, Trigger, Terminate).
+- Join and Wait implement `StatefulProcessor` (`kits/java/runtime-api/src/main/java/dev/negotex/transport/StatefulProcessor.java:4`).
+
+**Deviations and proposed changes**
+
+- The table and the principle list Filter as holding Valkey state. `FilterProcessor.java:13-40` is stateless. TODO: see ADR-012 (the maintainer reviews the Filter/Join pairing first).

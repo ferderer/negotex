@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Implemented |
 | **Level** | 4 — Infrastructure |
 
 ## Decision
@@ -22,3 +23,19 @@ ZooKeeper-based Kafka deployments are not supported.
 **Negative:**
 - Java 21 is a hard requirement. Libraries or frameworks that require older JVM versions cannot be used.
 - Kafka clusters on versions prior to 4 must be upgraded before adopting Negotex.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Implemented |
+
+**Evidence**
+
+- Kafka client 4.2.0: `pom.xml:151`. The root POM compiles with `maven.compiler.release` 21 (`pom.xml:51`); the full build, including the 13 invoker projects and the 63 `ops` tests, passed on 2026-11-09 with JDK 25 as the build JDK.
+- Virtual threads are mentioned for handler concurrency (`kits/java/api/src/main/java/dev/negotex/handler/TaskHandler.java:7`).
+
+**Deviations and proposed changes**
+
+- The build was not run on a JDK 21 yet; `release` 21 guarantees API and bytecode level only. Proposed: a CI job with JDK 21.

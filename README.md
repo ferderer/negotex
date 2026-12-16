@@ -4,7 +4,7 @@
 
 Negotex compiles BPMN process definitions directly to message topologies — each edge becomes a Kafka topic, each node a stateless stream processor. No central coordinator. No database polling. No single point of failure.
 
-> **Status:** Active development — Java runtime substantially implemented. 14-module Maven build passing. Not yet production-ready.
+> **Status:** Active development — Java runtime substantially implemented, `ops` compiler started. Not yet production-ready. See [Build](#build) for the current build prerequisites and known issues.
 
 ---
 
@@ -53,7 +53,7 @@ Negotex covers the full BPMN execution model with a minimal, orthogonal set of p
 EnvelopeHash = SHA-256(previousHash § executionResult § timestamp § handlerVersion)
 ```
 
-`executionResult` is canonicalised deterministically (sorted map keys at all levels, stable types) so the chain is reproducible by a verifier given only the audit trail. `handlerVersion` is persisted on every audit record. Neither Camunda nor Temporal offer native cryptographic chaining.
+`executionResult` is canonicalised deterministically (sorted map keys at all levels, stable types), so the same inputs always yield the same hash. `handlerVersion` is persisted on every audit record. The audit tables do not yet keep every hash input, so the planned Audit Verifier cannot recompute the chain from them alone (ADR-028). Neither Camunda nor Temporal offer native cryptographic chaining.
 
 **Handlers are pure functions.** Business logic has zero infrastructure dependencies — `Input → Output`. The node processor handles all infrastructure concerns: Kafka consumption, Valkey state, TimescaleDB writes, metrics.
 
@@ -64,6 +64,32 @@ EnvelopeHash = SHA-256(previousHash § executionResult § timestamp § handlerVe
 **Zero-downtime versioning.** Each process version gets isolated topics. Live processes drain while new versions go live — no coordinated cutover required.
 
 **Execution contracts.** Every node declares its consistency model (`deterministic` or `eventual`) and every handler declares its runtime capabilities. Violations are caught at deployment, not at runtime.
+
+---
+
+## When to use Negotex
+
+**Good fit**
+
+- Organisations that must document and audit their processes, often in BPMN because a regulator or the organisation itself expects it: public administration, banking, insurance.
+- Processes that need a tamper-evident audit trail and scale per process step rather than as a whole.
+- Architectures that are already event-driven or already run Kafka.
+
+**Not a fit**
+
+- Workflows that need synchronous, strongly consistent queries of the current state.
+- Workflows dominated by human tasks with complex user interfaces; specialised tools serve them better.
+- Teams that do not want to adopt an event-driven architecture.
+
+**Trade-offs**
+
+| Trade-off | Implication |
+|---|---|
+| One topic per edge | A process with 50 edges creates 50 edge topics per version, plus one DLQ topic per node (ADR-026, ADR-042). Kafka handles this, but operations must plan for it. |
+| Kafka in production | The Standard stack needs Kafka (or Redpanda). The Micro stack runs in one JVM without a broker, but does not cover Kafka semantics such as partition ordering and redelivery (ADR-003). |
+| Asynchronous state | Audit and instance state are written off the hot path (ADR-004). "Where is this instance now?" can be slightly behind execution. |
+| At-least-once delivery | A handler can run again after a failure. Handlers declared `eventual` must be idempotent (ADR-030). |
+| Correlation state for Join and Wait | Join and Wait keep state in Valkey (in memory on Micro). A branch that never arrives is a failure mode to monitor (arc42, section 11). |
 
 ---
 
@@ -83,25 +109,47 @@ Redpanda is a supported drop-in for Kafka in lighter deployments.
 
 ## Module structure
 
-The Java kit is a 14-module Maven project:
+The Maven build has 13 Java kit modules under `kits/java/` plus the `ops` engine:
 
 ```
-negotex-java-api              — public handler interfaces (TaskHandler, ChoiceHandler, …)
-negotex-runtime-api           — Envelope, Publisher, EnvelopeTransport, EnvelopeEvent,
-                                HashChainStep, ExecutionResultCanonicalizer, DeliveryContext
-negotex-annotation-processor  — @NegotexHandler processing
-negotex-java-runtime          — nine node processors, ProcessorStarter, DefaultPublisher
-negotex-transport-kafka       — KafkaEnvelopeTransport (AcknowledgingMessageListener)
-negotex-transport-inprocess   — InProcessEnvelopeTransport (QueuedEnvelope, no broker)
-negotex-persistence-timescale — TimescaleDB writer, canonical DDL
-negotex-persistence-h2        — H2 writer for local dev, same schema as Timescale
-negotex-persistence-noop      — no-op writer for PoC / CI
-negotex-correlation-valkey    — ValkeyCorrelationStore (Lua atomic claim)
-negotex-correlation-inmemory  — InMemoryCorrelationStore (claim expiry, 300s TTL)
-negotex-starter-standard      — Kafka + TimescaleDB + Valkey (production)
-negotex-starter-micro         — in-process transport + in-memory correlation (no Docker)
-negotex-starter-test          — test convenience dependencies
+kits/java/
+  api                          negotex-api                    — public handler interfaces (TaskHandler, ChoiceHandler, …)
+  runtime-api                  negotex-runtime-api            — Envelope, Publisher, EnvelopeTransport, EnvelopeEvent,
+                                                                HashChainStep, ExecutionResultCanonicalizer, DeliveryContext
+  annotation-processor         negotex-annotation-processor   — @NegotexHandler processing
+  runtime                      negotex-runtime                — nine node processors, ProcessorStarter, DefaultPublisher
+  adapter/transport-kafka      negotex-transport-kafka        — KafkaEnvelopeTransport (AcknowledgingMessageListener)
+  adapter/transport-inprocess  negotex-transport-inprocess    — InProcessEnvelopeTransport (no broker)
+  adapter/persistence-timescale negotex-persistence-timescale — TimescaleDB writer, canonical DDL
+  adapter/persistence-h2       negotex-persistence-h2         — H2 writer for local dev, same schema as Timescale
+  adapter/persistence-noop     negotex-persistence-noop       — no-op writer for PoC / CI
+  adapter/correlation-valkey   negotex-correlation-valkey     — ValkeyCorrelationStore (Lua atomic claim)
+  adapter/correlation-inmemory negotex-correlation-inmemory   — InMemoryCorrelationStore (claim expiry, 300s TTL)
+  starter/standard             negotex-starter-standard       — Kafka + TimescaleDB + Valkey (production)
+  starter/micro                negotex-starter-micro          — in-process transport + H2 + in-memory correlation (no Docker)
+ops/
+  ops-model                    negotex-ops-model              — process definition model, identifiers, topic names, diagnostics
+  ops-compiler                 negotex-ops-compiler           — structure validation (more compiler stages planned, ADR-041)
+protocol/                      language-neutral contracts: JSON schemas, topic naming + test vectors, OpenAPI draft,
+                               conformance cases, audit event schema
+docs/                          arc42, ADRs, designs not built yet
 ```
+
+---
+
+## Build
+
+Prerequisites: JDK 21 or newer (the root POM compiles with `release` 21; verified 2026-11-09 with JDK 25), Maven 3.9+, and Guard4j in the local Maven repository: `dev.guard4j:guard4j-api:1.0.0` is not on Maven Central (the build does not need `guard4j-spring-boot-starter`).
+
+```bash
+# ops engine and its tests (63 tests)
+mvn -pl ops/ops-model,ops/ops-compiler -am verify
+
+# whole reactor, including the 13 annotation-processor invoker projects
+mvn verify
+```
+
+All modules build and the 13 invoker projects pass. The Java kit has few tests so far: `HashChainProofTest`, and a Timescale writer integration test that runs when `NEGOTEX_TEST_TIMESCALE_JDBC_URL` points to a TimescaleDB. Most tests (63) are in `ops`.
 
 ---
 
@@ -124,12 +172,10 @@ Process definition wires it up:
 
 ```yaml
 nodes:
-  - id: credit-check
-    type: map
-    handler: CreditCheckHandler
-    edges:
-      incoming: application-validated
-      outgoing: credit-checked
+  - { id: validate,     type: map, handler: ValidateHandler }
+  - { id: credit-check, type: map, handler: CreditCheckHandler }
+edges:
+  - { from: validate, to: credit-check }
 ```
 
 Handlers are unit-testable without any mocking of infrastructure. The same handler runs identically in the test micro stack and the production Kafka stack.
@@ -199,19 +245,20 @@ Pricing is per-cluster, not per-execution. No metering surprises as process volu
 
 ## Project status
 
-- [x] 39 Architecture Decision Records across seven levels
+- [x] Architecture Decision Records (published ADRs, see [`docs/ADRs.md`](./docs/ADRs.md))
 - [x] arc42 system architecture document
-- [x] Java runtime — 14 modules, BUILD SUCCESS (~2,600 lines)
+- [x] Java runtime — 13 kit modules (see [Build](#build) for known build issues)
 - [x] All nine node primitives (Map, Fork, Join, Choice, Merge, Filter, Wait, Trigger, Terminate)
 - [x] Envelope hash chains — ADR-028 compliant (`HashChainStep`, `ExecutionResultCanonicalizer`)
 - [x] Audit persistence — `handler_version` + `envelope_hash` on all TimescaleDB / H2 records
 - [x] Transport abstraction — `DeliveryContext`, `ReceivedEnvelope`, `StatefulProcessor`
 - [x] Retry-topic pattern for stateless nodes; stateful nodes fail directly to DLQ
-- [x] `negotex-starter-micro` — full integration testing without Docker
+- [x] `negotex-starter-micro` — in-process transport, H2, in-memory correlation (no Docker)
 - [ ] First integration test (Trigger → Map → Terminate, micro stack)
 - [ ] `TriggerProcessor` REST endpoint
-- [ ] `ops/` compiler module — BPMN/YAML → RuntimeManifest
-- [ ] OSS console (Okygraph + Svelte islands)
+- [x] `ops/` structure validation and protocol contracts (schemas, topic-naming vectors, conformance cases)
+- [ ] `ops/` compiler stages beyond structure validation, apply, project generator, CLI
+- [ ] OSS console (Svelte 5 + Texivia, ADR-040)
 - [ ] `negotex-fsharp` processor kit
 - [ ] Enterprise Control Plane (Rust)
 
@@ -219,7 +266,8 @@ Pricing is per-cluster, not per-execution. No metering surprises as process volu
 
 ## Documentation
 
-- [`/docs/adr/`](./docs/adr/) — 39 Architecture Decision Records
+- [`/docs/adr/`](./docs/adr/) — Architecture Decision Records; index in [`/docs/ADRs.md`](./docs/ADRs.md)
+- [`/protocol/`](./protocol/) — topic naming, JSON schemas, OpenAPI draft, conformance cases
 - [`/docs/arc42.md`](./docs/arc42.md) — System architecture (arc42 format)
 - [`/kits/java/adapter/persistence-timescale/src/main/resources/db/audit-event-schema.sql`](./kits/java/adapter/persistence-timescale/src/main/resources/db/audit-event-schema.sql) — Canonical TimescaleDB DDL
 

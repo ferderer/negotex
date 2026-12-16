@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Proposed |
+| **Implementation** | Contradicted by code |
 | **Level** | 4 — Infrastructure |
 | **Relates to** | ADR-026 (topic naming), ADR-023 (versioning), ADR-030 (consistency contracts), ADR-027 (audit storage) |
 
@@ -28,7 +29,7 @@ Constraints:
 {processId}-v{version}.retry.{nodeId}
 ```
 
-The compiler must not allow a node with this ID pattern to claim the namespace; the `retry` segment is reserved in the same way as `edge` and `dlq`.
+Node IDs contain no dots (ADR-026), so the `edge`, `dlq` and `retry` kind segments cannot collide with node names.
 
 ### Dead-letter topics
 
@@ -98,3 +99,19 @@ A branch parked in a DLQ keeps the Join waiting. Valkey TTLs for Join state must
 - In-process retry occupies a virtual thread during backoff and delays later envelopes of the same partition; long backoffs are discouraged until retry topics exist.
 - Redrive by scanning a DLQ is linear in DLQ size; acceptable at expected failure volumes, revisit if DLQs become large.
 - DLQ payloads live outside GDPR erasure for the retention period.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Contradicted by code |
+
+**Evidence**
+
+- Retry: `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/NodeProcessor.java:100-125` re-sends the envelope to the incoming topic through `sendRetry` (`kits/java/adapter/transport-kafka/src/main/java/dev/negotex/transport/KafkaEnvelopeTransport.java:75`) with the header `x-negotex-retry-count` (`kits/java/adapter/transport-kafka/src/main/java/dev/negotex/transport/KafkaEnvelopeTransport.java:41`), for stateless nodes only; Join and Wait go directly to the DLQ. No backoff (searched `kits/` for `backoff`: none).
+- DLQ: the failure is audited with the outcome `DLQ`, but nothing is sent to a DLQ topic: searched `kits/` for dlq producers, only comments mention it. `protocol/topic-naming.md:44-47` leaves retry topics unspecified.
+
+**Deviations and proposed changes**
+
+- The ADR stays as the target (maintainer, 2026-11-09: a fresh decision, to be implemented). Proposed code changes: in-process retry with bounded exponential backoff and an audit event per attempt; write exhausted envelopes to `{processId}-v{version}.dlq.{nodeId}` with the failure headers; redrive in `ops`. Today an envelope whose retries are exhausted is dropped after the offset commit.

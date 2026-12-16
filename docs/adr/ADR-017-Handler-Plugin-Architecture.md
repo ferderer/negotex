@@ -3,6 +3,7 @@
 | | |
 |---|---|
 | **Status** | Accepted |
+| **Implementation** | Not implemented |
 | **Level** | 2 — Node processing |
 
 ## Decision
@@ -24,3 +25,14 @@ Users can register additional plugin types. A plugin type is identified by its n
 ## Consequences
 
 Low-code teams can build processes using `expression`, `mapper`, and `http` plugins without writing Java. Pro-code teams use `custom` for full flexibility. The plugin system is extensible without modifying the Negotex core.
+
+## Validation
+
+| | |
+|---|---|
+| **Date** | 2026-11-09 |
+| **Classification** | Not implemented |
+
+**Evidence**
+
+- Only handlers of the type `custom` (a class implementing the handler interface) are loaded (`kits/java/runtime/src/main/java/dev/negotex/runtime/handler/HandlerLoader.java`). Searched `kits/` and `ops/` for a plugin registry and the types `expression`, `script`, `http`, `sql`, `mapper`: no hits.
