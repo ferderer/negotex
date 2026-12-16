@@ -1,11 +1,10 @@
 -- Negotex audit schema — ADR-027 + ADR-028
 -- TimescaleDB hypertables partitioned by time.
--- envelope_hash and handler_version are required on every row so the
--- Audit Verifier can reproduce the hash chain without implicit manifest knowledge.
+-- envelope_hash and handler_version alone are not enough to recompute the chain.
 
 -- ── node_completions ──────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS node_completions (
-    completion_id         UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+    completion_id         UUID          DEFAULT gen_random_uuid(),
     envelope_id           TEXT          NOT NULL,
     process_instance_id   TEXT          NOT NULL,
     process_definition_id TEXT          NOT NULL,
@@ -21,7 +20,8 @@ CREATE TABLE IF NOT EXISTS node_completions (
     security_flags        SMALLINT      NOT NULL DEFAULT 0,
     anchor_flags          SMALLINT      NOT NULL DEFAULT 0,
     lifecycle_flags       SMALLINT      NOT NULL DEFAULT 0,
-    jurisdictions         TEXT[]        NOT NULL DEFAULT ARRAY['DE']
+    jurisdictions         TEXT[]        NOT NULL DEFAULT ARRAY['DE'],
+    PRIMARY KEY (completion_id, completed_at)
 );
 
 SELECT create_hypertable('node_completions', 'completed_at',
@@ -35,7 +35,7 @@ CREATE INDEX IF NOT EXISTS idx_completions_envelope
 
 -- ── node_failures ─────────────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS node_failures (
-    failure_id            UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+    failure_id            UUID          DEFAULT gen_random_uuid(),
     envelope_id           TEXT          NOT NULL,
     process_instance_id   TEXT          NOT NULL,
     process_definition_id TEXT          NOT NULL,
@@ -51,7 +51,8 @@ CREATE TABLE IF NOT EXISTS node_failures (
     outcome               TEXT,                     -- RETRYING | DLQ
     classification_flags  INTEGER       NOT NULL DEFAULT 0,
     lifecycle_flags       SMALLINT      NOT NULL DEFAULT 0,
-    jurisdictions         TEXT[]        NOT NULL DEFAULT ARRAY['DE']
+    jurisdictions         TEXT[]        NOT NULL DEFAULT ARRAY['DE'],
+    PRIMARY KEY (failure_id, failed_at)
 );
 
 SELECT create_hypertable('node_failures', 'failed_at',
@@ -63,7 +64,7 @@ CREATE INDEX IF NOT EXISTS idx_failures_instance
 -- ── process_terminations ──────────────────────────────────────────────────────
 -- Long-retention compliance record — the primary record for compliance queries.
 CREATE TABLE IF NOT EXISTS process_terminations (
-    termination_id        UUID          PRIMARY KEY DEFAULT gen_random_uuid(),
+    termination_id        UUID          DEFAULT gen_random_uuid(),
     envelope_id           TEXT          NOT NULL,
     process_instance_id   TEXT          NOT NULL,
     process_definition_id TEXT          NOT NULL,
@@ -79,7 +80,8 @@ CREATE TABLE IF NOT EXISTS process_terminations (
     anchor_flags          SMALLINT      NOT NULL DEFAULT 0,
     anchor_reference_id   TEXT,                     -- e.g. contract ID for CONTRACT_END anchoring
     lifecycle_flags       SMALLINT      NOT NULL DEFAULT 0,
-    jurisdictions         TEXT[]        NOT NULL DEFAULT ARRAY['DE']
+    jurisdictions         TEXT[]        NOT NULL DEFAULT ARRAY['DE'],
+    PRIMARY KEY (termination_id, completed_at)
 );
 
 SELECT create_hypertable('process_terminations', 'completed_at',

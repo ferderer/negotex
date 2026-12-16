@@ -1,9 +1,6 @@
 package dev.negotex.envelope;
 
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
-import java.util.HexFormat;
 import java.util.Map;
 
 /**
@@ -52,28 +49,18 @@ public record Envelope(
      * @param step the execution result and handler version for this transition
      */
     public Envelope enterNode(HashChainStep step) {
-        Instant now = Instant.now();
-        String newHash = advanceHash(previousEnvelopeHash, step.executionResult(),
-                now, step.handlerVersion());
-        return new Envelope(
+        return transition(step).envelope();
+    }
+
+    /** Advance the chain and retain the exact inputs for future audit capture. */
+    public Transition transition(HashChainStep step) {
+        var proof = new HashChainProof(previousEnvelopeHash, step.executionResult(),
+                Instant.now(), step.handlerVersion());
+        var outgoing = new Envelope(
                 envelopeId, processInstanceId, processDefinitionId, processVersion,
-                newHash, createdAt, now, payload);
+                proof.hash(), createdAt, proof.timestamp(), payload);
+        return new Transition(outgoing, proof);
     }
 
-    // ── Hash chain ────────────────────────────────────────────────────────────
-
-    private static String advanceHash(String previousHash,
-                                      String executionResult,
-                                      Instant timestamp,
-                                      String handlerVersion) {
-        try {
-            var digest = MessageDigest.getInstance("SHA-256");
-            // Delimiter chosen to be unambiguous: fields cannot contain §
-            String input = previousHash + "§" + executionResult
-                    + "§" + timestamp.toString() + "§" + handlerVersion;
-            return HexFormat.of().formatHex(digest.digest(input.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 not available", e);
-        }
-    }
+    public record Transition(Envelope envelope, HashChainProof proof) {}
 }

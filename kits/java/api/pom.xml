@@ -24,7 +24,7 @@
 
     <dependencies>
         <dependency>
-            <groupId>de.ferderer.guard4j</groupId>
+            <groupId>dev.guard4j</groupId>
             <artifactId>guard4j-api</artifactId>
         </dependency>
 

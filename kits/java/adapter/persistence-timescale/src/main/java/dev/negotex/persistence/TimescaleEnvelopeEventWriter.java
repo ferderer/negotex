@@ -8,7 +8,6 @@ import org.springframework.stereotype.Service;
 import javax.sql.DataSource;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.UUID;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -22,9 +21,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
  *   <li>{@code process_terminations} — process instance end (compliance record)</li>
  * </ul>
  *
- * <p>Every record carries {@code handler_version}, {@code envelope_hash}, and
- * {@code previous_hash} so the Audit Verifier can reproduce the hash chain
- * without implicit manifest knowledge (ADR-028).
+ * <p>Every row carries {@code handler_version} and {@code envelope_hash}.
+ * The rows do not contain all inputs needed to recompute the chain (ADR-028).
  *
  * <p>All writes are asynchronous — Spring {@code @Async} ensures the hot path
  * is never blocked (ADR-004).
@@ -53,14 +51,13 @@ public class TimescaleEnvelopeEventWriter implements EnvelopeEventWriter {
                     try {
                         jdbc.update("""
                                 INSERT INTO node_completions
-                                (completion_id, envelope_id, process_instance_id,
+                                (envelope_id, process_instance_id,
                                  process_definition_id, process_version,
                                  node_id, handler_version,
-                                 envelope_hash, previous_hash,
+                                 envelope_hash,
                                  completed_at, duration_ms, target_topics)
-                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                                 """,
-                                UUID.randomUUID().toString(),
                                 c.envelope().envelopeId(),
                                 c.envelope().processInstanceId(),
                                 c.envelope().processDefinitionId(),
@@ -68,7 +65,6 @@ public class TimescaleEnvelopeEventWriter implements EnvelopeEventWriter {
                                 c.nodeId(),
                                 c.handlerVersion(),
                                 c.envelope().previousEnvelopeHash(),
-                                null, // previous_hash: set by verifier from prior record
                                 Timestamp.from(Instant.now()),
                                 c.durationMs(),
                                 String.join(",", c.targetTopics()));
@@ -83,15 +79,14 @@ public class TimescaleEnvelopeEventWriter implements EnvelopeEventWriter {
                 try {
                     jdbc.update("""
                             INSERT INTO node_failures
-                            (failure_id, envelope_id, process_instance_id,
+                            (envelope_id, process_instance_id,
                              process_definition_id, process_version,
                              node_id, handler_version,
                              envelope_hash,
                              failed_at, error_type, error_message,
                              retry_count, max_retries, outcome)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                             """,
-                            UUID.randomUUID().toString(),
                             f.envelope().envelopeId(),
                             f.envelope().processInstanceId(),
                             f.envelope().processDefinitionId(),
@@ -115,14 +110,13 @@ public class TimescaleEnvelopeEventWriter implements EnvelopeEventWriter {
                 try {
                     jdbc.update("""
                             INSERT INTO process_terminations
-                            (termination_id, envelope_id, process_instance_id,
+                            (envelope_id, process_instance_id,
                              process_definition_id, process_version,
                              terminal_node_id, handler_version,
                              envelope_hash,
                              completed_at, duration_ms)
-                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                             """,
-                            UUID.randomUUID().toString(),
                             t.envelope().envelopeId(),
                             t.envelope().processInstanceId(),
                             t.envelope().processDefinitionId(),

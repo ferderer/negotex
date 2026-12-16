@@ -1,8 +1,8 @@
 package dev.negotex.error;
 
-import de.ferderer.guard4j.Guard4jError;
-import de.ferderer.guard4j.error.Categorizable;
-import de.ferderer.guard4j.error.Leveled;
+import dev.guard4j.Guard4jError;
+import dev.guard4j.error.Categorizable;
+import dev.guard4j.error.Severable;
 
 /**
  * Marker interface for all Negotex error codes.
@@ -11,7 +11,7 @@ import de.ferderer.guard4j.error.Leveled;
  * <ul>
  *   <li>{@link Error} — identity: {@code name()}, {@code message()}, {@code code()}</li>
  *   <li>{@link Categorizable} — retry decision: {@code category()}, {@code isRetryable()}</li>
- *   <li>{@link Leveled} — log level and metrics label: {@code severity()}</li>
+ *   <li>{@link Severable} — log level and metrics label: {@code severity()}</li>
  * </ul>
  *
  * <p>Handler authors implement this interface in their own error enums:
@@ -42,5 +42,5 @@ import de.ferderer.guard4j.error.Leveled;
  * @see NegotexException
  * @see HandlerError
  */
-public interface NegotexError extends Guard4jError, Categorizable, Leveled {
+public interface NegotexError extends Guard4jError, Categorizable, Severable {
 }

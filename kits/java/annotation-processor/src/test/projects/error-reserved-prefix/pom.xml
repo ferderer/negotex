@@ -13,7 +13,7 @@
     <dependencies>
         <dependency>
             <groupId>dev.negotex</groupId>
-            <artifactId>negotex-java-api</artifactId>
+            <artifactId>negotex-api</artifactId>
             <version>@project.version@</version>
         </dependency>
     </dependencies>

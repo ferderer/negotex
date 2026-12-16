@@ -58,7 +58,6 @@
             <plugin>
                 <artifactId>maven-compiler-plugin</artifactId>
                 <configuration>
-                    <release>25</release>
                     <!--
                         Disable annotation processing during compilation of the processor
                         itself — without this, Maven tries to run the processor on its own
@@ -104,7 +103,7 @@
                         Use the user's own ~/.m2 rather than the default isolated
                         target/local-repo. The isolated repo only gets reactor artifacts
                         from invoker:install — transitive deps like guard4j-api and
-                        negotex-java-api (when building the module standalone) are missing
+                        negotex-api (when building the module standalone) are missing
                         there, so test projects fail to compile before the processor runs.
                     -->
                     <localRepositoryPath>${settings.localRepository}</localRepositoryPath>

@@ -1,6 +1,6 @@
 package dev.negotex.error;
 
-import de.ferderer.guard4j.error.Guard4jException;
+import dev.guard4j.error.Guard4jException;
 
 public class NegotexException extends Guard4jException {
     /**

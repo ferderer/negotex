@@ -4,10 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.util.Collection;
-import java.util.HexFormat;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -61,13 +58,7 @@ public final class ExecutionResultCanonicalizer {
      * Useful for large payloads where the full JSON would bloat the hash input.
      */
     public static String canonicaliseAndHash(Object value) {
-        String json = canonicalise(value);
-        try {
-            var digest = MessageDigest.getInstance("SHA-256");
-            return HexFormat.of().formatHex(digest.digest(json.getBytes()));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException("SHA-256 not available", e);
-        }
+        return HashChainProof.sha256(canonicalise(value));
     }
 
     @SuppressWarnings("unchecked")

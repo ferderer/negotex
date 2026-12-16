@@ -1,6 +1,6 @@
 package dev.negotex.error;
 
-import de.ferderer.guard4j.error.Guard4jException;
+import dev.guard4j.error.Guard4jException;
 
 /**
  * Exception thrown by Negotex handlers to signal a handled failure.

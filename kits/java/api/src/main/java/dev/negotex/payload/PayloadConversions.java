@@ -8,7 +8,7 @@ import dev.negotex.error.NegotexHandlerException;
  * Type coercion contract used by generated {@link PayloadExtractor} and
  * {@link PayloadInserter} implementations.
  *
- * <p>This interface has no implementation in {@code negotex-java-api}. The runtime
+ * <p>This interface has no implementation in {@code negotex-api}. The runtime
  * provides {@code JacksonPayloadConversions} and injects it into all generated
  * extractor and inserter instances at startup via {@code ExtractorRegistry}.
  *
