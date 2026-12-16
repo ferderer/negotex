@@ -1,0 +1,45 @@
+{
+  "$comment": "Shared test vectors for topic and consumer-group naming (ADR-026, ADR-042). Every implementation (Java kit, ops, future F#/Rust kits, ECP) must pass them. Retry topic names are not covered yet: they are not specified.",
+  "version": 1,
+
+  "build": [
+    { "kind": "edge", "processId": "loan-app", "version": "1.3.0", "from": "start", "to": "validate",
+      "expected": "loan-app-v1.3.0.edge.start-to-validate" },
+    { "kind": "edge", "processId": "loan-app", "version": "1.3.0", "from": "validate", "to": "credit-check",
+      "expected": "loan-app-v1.3.0.edge.validate-to-credit-check" },
+    { "kind": "edge", "processId": "order2", "version": "10.0.12", "from": "a1", "to": "b2",
+      "expected": "order2-v10.0.12.edge.a1-to-b2" },
+    { "kind": "dlq", "processId": "loan-app", "version": "1.3.0", "node": "credit-check",
+      "expected": "loan-app-v1.3.0.dlq.credit-check" },
+    { "kind": "consumerGroup", "processId": "loan-app", "version": "1.3.0", "node": "credit-check",
+      "expected": "loan-app-v1.3.0.credit-check" }
+  ],
+
+  "parse": [
+    { "topic": "loan-app-v1.3.0.edge.start-to-validate",
+      "expected": { "processId": "loan-app", "version": "1.3.0", "kind": "edge",
+                    "name": "start-to-validate", "from": "start", "to": "validate" } },
+    { "topic": "loan-app-v1.3.0.edge.validate-to-credit-check",
+      "expected": { "processId": "loan-app", "version": "1.3.0", "kind": "edge",
+                    "name": "validate-to-credit-check", "from": "validate", "to": "credit-check" } },
+    { "topic": "loan-v2-app-v1.0.0.edge.x-to-y",
+      "expected": { "processId": "loan-v2-app", "version": "1.0.0", "kind": "edge",
+                    "name": "x-to-y", "from": "x", "to": "y" } },
+    { "topic": "loan-app-v1.3.0.dlq.credit-check",
+      "expected": { "processId": "loan-app", "version": "1.3.0", "kind": "dlq",
+                    "name": "credit-check" } }
+  ],
+
+  "invalid": [
+    { "topic": "loan-app-v1.3.edge.a-to-b",              "why": "version is not MAJOR.MINOR.PATCH" },
+    { "topic": "Loan-App-v1.3.0.edge.a-to-b",            "why": "upper-case process ID" },
+    { "topic": "loan-app-v1.3.0.edge.a-b",               "why": "edge ID without -to-" },
+    { "topic": "loan-app-v1.3.0.edge.go-to-market-to-x", "why": "source node ID contains the segment 'to'" },
+    { "topic": "loan-app-v1.3.0.edge.a-to-to-do",        "why": "ambiguous: target node ID contains the segment 'to'" },
+    { "topic": "loan-app-v1.3.0.dlq.go-to-market",       "why": "node ID contains the segment 'to'" },
+    { "topic": "loan-app-v1.3.0.edge.a_b-to-c",          "why": "underscore is not allowed in IDs" },
+    { "topic": "loan-app-v1.3.0.other.credit-check",     "why": "unknown topic kind" },
+    { "topic": "loan-app.edge.a-to-b",                   "why": "missing version" },
+    { "topic": "",                                       "why": "empty" }
+  ]
+}

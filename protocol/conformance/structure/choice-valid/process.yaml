@@ -1,0 +1,10 @@
+process: { id: loan-app, version: 1.3.0 }
+nodes:
+  - { id: start,        type: trigger, handler: com.acme.loan.StartHandler }
+  - { id: route,        type: choice,  conditionStrategy: expression }
+  - { id: approved,     type: terminate }
+  - { id: manual-check, type: terminate }
+edges:
+  - { from: start, to: route }
+  - { from: route, to: approved,     condition: "amount < 1000" }
+  - { from: route, to: manual-check, default: true }

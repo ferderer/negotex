@@ -1,0 +1,5 @@
+[
+  { "severity": "ERROR", "code": "NTX-S051", "subject": "nodes[loop-in]" },
+  { "severity": "ERROR", "code": "NTX-S051", "subject": "nodes[loop-a]" },
+  { "severity": "ERROR", "code": "NTX-S051", "subject": "nodes[loop-b]" }
+]

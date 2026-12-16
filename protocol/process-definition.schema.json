@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://negotex.dev/schemas/process-definition.schema.json",
+  "title": "Negotex process definition",
+  "description": "Canonical form (ADR-041). Edges are listed centrally; nodes carry none. Structural rules (arity, reachability, handler rules, ...) are not expressible here and are checked by ops (StructureValidator, codes NTX-S*).",
+  "type": "object",
+  "required": ["process", "nodes", "edges"],
+  "additionalProperties": false,
+  "properties": {
+    "process": { "$ref": "#/$defs/process" },
+    "runtimes": {
+      "type": "object",
+      "description": "Runtime instances referenced by nodes (ADR-020, ADR-021).",
+      "propertyNames": { "$ref": "#/$defs/id" },
+      "additionalProperties": { "$ref": "#/$defs/runtime" }
+    },
+    "nodes": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/node" }
+    },
+    "edges": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/edge" }
+    }
+  },
+
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "description": "Lower-case segments separated by single hyphens. Additionally no segment may equal 'to' (checked by ops, NTX-S012)."
+    },
+    "duration": {
+      "type": "string",
+      "pattern": "^[0-9]+(ms|s|m|h|d)$",
+      "examples": ["2s", "24h"]
+    },
+    "retention": {
+      "type": "string",
+      "pattern": "^[0-9]+(d|y)$",
+      "examples": ["14d", "7y"]
+    },
+    "size": {
+      "type": "string",
+      "pattern": "^[0-9]+(KB|MB|GB)$",
+      "examples": ["64MB"]
+    },
+
+    "process": {
+      "type": "object",
+      "required": ["id", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+        "auditCertificationMode": {
+          "type": "boolean",
+          "default": false,
+          "description": "ADR-030: every node must declare consistency 'deterministic'."
+        },
+        "dlqRetention": {
+          "$ref": "#/$defs/retention",
+          "description": "ADR-042. Default 14d."
+        },
+        "migration": {
+          "type": "object",
+          "required": ["from", "strategy"],
+          "additionalProperties": false,
+          "properties": {
+            "from": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+            "strategy": { "enum": ["drain-and-switch"] },
+            "drainTimeout": { "$ref": "#/$defs/duration" }
+          }
+        }
+      }
+    },
+
+    "runtime": {
+      "type": "object",
+      "required": ["language"],
+      "additionalProperties": false,
+      "properties": {
+        "language": { "enum": ["java", "fsharp", "rust"] },
+        "base": { "type": "string", "description": "Standard runtime image; handlers supplied as artifact (ADR-021 mode 1)." },
+        "handlers": { "type": "string", "description": "Handler artifact location, e.g. s3://acme/order-handlers-1.0.jar" },
+        "image": { "type": "string", "description": "Custom image including runtime and handlers (ADR-021 mode 2)." },
+        "replicas": { "type": "integer", "minimum": 1 }
+      }
+    },
+
+    "governance": {
+      "type": "object",
+      "description": "ADR-029. Capabilities of the handler must be a subset of these permissions.",
+      "additionalProperties": false,
+      "properties": {
+        "maxExecutionTime": { "$ref": "#/$defs/duration" },
+        "maxMemoryUsage": { "$ref": "#/$defs/size" },
+        "allowedExternalCalls": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "auditRetention": { "$ref": "#/$defs/retention" },
+        "retryPolicy": { "type": "string" }
+      }
+    },
+
+    "retry": {
+      "type": "object",
+      "description": "ADR-042. Applies to stateless nodes only.",
+      "additionalProperties": false,
+      "properties": {
+        "maxAttempts": { "type": "integer", "minimum": 1, "default": 3 },
+        "initialBackoff": { "$ref": "#/$defs/duration" },
+        "maxBackoff": { "$ref": "#/$defs/duration" }
+      }
+    },
+
+    "node": {
+      "type": "object",
+      "required": ["id", "type"],
+      "description": "Primitive-specific keys (expectedBranches, mergeStrategy, ...) are flat. Unknown keys are kept in the node's config map and validated by later stages.",
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "type": { "enum": ["trigger", "map", "fork", "join", "choice", "merge", "filter", "wait", "terminate"] },
+        "handler": { "type": "string", "minLength": 1, "description": "Class/function reference, or a plugin type such as 'expression' (ADR-017)." },
+        "runtime": { "$ref": "#/$defs/id" },
+        "consistency": { "enum": ["deterministic", "eventual"] },
+        "input": { "type": "string" },
+        "output": { "type": "string" },
+        "governance": { "$ref": "#/$defs/governance" },
+        "retry": { "$ref": "#/$defs/retry" },
+        "trigger": { "enum": ["api", "message", "timer", "signal"], "description": "Trigger nodes only (ADR-014)." },
+        "expectedBranches": { "type": "integer", "minimum": 2, "description": "Join nodes only (ADR-009)." },
+        "mergeStrategy": { "enum": ["attribute-merge", "first-wins", "collect-all", "deep-merge"], "description": "Join nodes only (ADR-009)." },
+        "conditionStrategy": {
+          "type": "string",
+          "pattern": "^(expression|handler|script-[a-z0-9]+)$",
+          "description": "Choice and filter nodes (ADR-010, ADR-016)."
+        }
+      },
+      "additionalProperties": true
+    },
+
+    "edge": {
+      "type": "object",
+      "required": ["from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": { "$ref": "#/$defs/id" },
+        "to": { "$ref": "#/$defs/id" },
+        "condition": { "type": "string", "minLength": 1, "description": "Only on edges leaving choice or filter nodes." },
+        "default": { "type": "boolean", "description": "Default edge of a choice or filter node." }
+      }
+    }
+  }
+}

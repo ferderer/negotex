@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project
+    xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd"
+>
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>dev.negotex</groupId>
+        <artifactId>negotex-parent</artifactId>
+        <version>0.1.0</version>
+        <relativePath>../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>negotex-ops</artifactId>
+    <packaging>pom</packaging>
+
+    <name>Negotex Ops</name>
+    <description>Process compiler and deployment engine (ADR-041)</description>
+
+    <modules>
+        <module>ops-model</module>
+        <module>ops-compiler</module>
+        <!-- ops-apply, ops-generate, ops-api: added when implemented -->
+    </modules>
+
+    <build>
+        <plugins>
+            <!--
+                Layering rule (ADR-041): ops is independent of the Java kit and of infrastructure clients.
+                The pure modules (model, compiler) must stay free of Spring, Kafka and the kit modules.
+                Modules that legitimately need them (ops-apply, ops-api) override this execution.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-enforcer-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>enforce-ops-layering</id>
+                        <phase>validate</phase>
+                        <goals>
+                            <goal>enforce</goal>
+                        </goals>
+                        <configuration>
+                            <rules>
+                                <bannedDependencies>
+                                    <excludes>
+                                        <exclude>org.springframework*:*</exclude>
+                                        <exclude>org.apache.kafka:*</exclude>
+                                        <exclude>io.lettuce:*</exclude>
+                                        <exclude>org.postgresql:*</exclude>
+                                        <exclude>com.h2database:*</exclude>
+                                        <exclude>dev.negotex:negotex-api</exclude>
+                                        <exclude>dev.negotex:negotex-runtime-api</exclude>
+                                        <exclude>dev.negotex:negotex-runtime</exclude>
+                                        <exclude>dev.negotex:negotex-annotation-processor</exclude>
+                                        <exclude>dev.negotex:negotex-transport-*</exclude>
+                                        <exclude>dev.negotex:negotex-persistence-*</exclude>
+                                        <exclude>dev.negotex:negotex-correlation-*</exclude>
+                                    </excludes>
+                                    <message>ops-model and ops-compiler must not depend on Spring, infrastructure clients or the Java kit (ADR-041).</message>
+                                </bannedDependencies>
+                            </rules>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <systemPropertyVariables>
+                        <!-- shared protocol directory at the repository root, resolved per child module -->
+                        <protocol.dir>${project.basedir}/../../protocol</protocol.dir>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+</project>

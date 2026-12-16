@@ -1,0 +1,4 @@
+[
+  { "severity": "ERROR", "code": "NTX-S060", "subject": "nodes[a]" },
+  { "severity": "ERROR", "code": "NTX-S061", "subject": "nodes[split]" }
+]

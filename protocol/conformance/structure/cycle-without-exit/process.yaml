@@ -1,0 +1,15 @@
+process: { id: loan-app, version: 1.3.0 }
+nodes:
+  - { id: start,   type: trigger,   handler: com.acme.loan.StartHandler }
+  - { id: gate,    type: choice,    conditionStrategy: expression }
+  - { id: done,    type: terminate }
+  - { id: loop-in, type: merge }
+  - { id: loop-a,  type: map,       handler: com.acme.loan.AHandler }
+  - { id: loop-b,  type: map,       handler: com.acme.loan.BHandler }
+edges:
+  - { from: start,   to: gate }
+  - { from: gate,    to: loop-in, condition: "retry == true" }
+  - { from: gate,    to: done,    default: true }
+  - { from: loop-in, to: loop-a }
+  - { from: loop-a,  to: loop-b }
+  - { from: loop-b,  to: loop-in }

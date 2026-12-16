@@ -1,0 +1,254 @@
+openapi: 3.1.0
+info:
+  title: Negotex API
+  version: 0.1.0
+  description: |
+    REST API of a Negotex runtime, used by the OSS console, the CLI and the Enterprise Control Plane.
+
+    **Status: draft.** `start` and `complete` follow ADR-014 and ADR-013. The `/api/ops/*` endpoints are the
+    facade over `ops` (ADR-041). The instance API (list, inspect, cancel) is not designed yet and therefore absent.
+  license:
+    name: Apache 2.0
+    url: https://www.apache.org/licenses/LICENSE-2.0
+
+servers:
+  - url: http://localhost:8080
+    description: Community edition (Docker Compose)
+
+tags:
+  - name: execution
+  - name: ops
+    description: Validation, compilation, deployment and dead-letter handling (ADR-041, ADR-042)
+
+paths:
+  /api/processes/{processId}/start:
+    post:
+      tags: [execution]
+      operationId: startProcess
+      summary: Start a process instance through an API trigger (ADR-014)
+      parameters:
+        - $ref: '#/components/parameters/ProcessId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: true
+      responses:
+        '202':
+          description: Instance started
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [processInstanceId]
+                properties:
+                  processInstanceId: { type: string }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/tasks/{taskId}/complete:
+    post:
+      tags: [execution]
+      operationId: completeTask
+      summary: Resume a wait node (ADR-013)
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                outcome: { type: string, examples: [approved] }
+                comment: { type: string }
+              additionalProperties: true
+      responses:
+        '204':
+          description: Task completed
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /api/ops/validate:
+    post:
+      tags: [ops]
+      operationId: validateProcess
+      summary: Validate a process definition without side effects
+      requestBody:
+        $ref: '#/components/requestBodies/ProcessDefinition'
+      responses:
+        '200':
+          description: Validation result. `valid` is false if any finding has severity ERROR.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationReport'
+
+  /api/ops/compile:
+    post:
+      tags: [ops]
+      operationId: compileProcess
+      summary: Compile a process definition into runtime manifests without applying anything
+      requestBody:
+        $ref: '#/components/requestBodies/ProcessDefinition'
+      responses:
+        '200':
+          description: Diagnostics and, if there are no errors, one manifest per runtime
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CompileResult'
+
+  /api/ops/deployments:
+    post:
+      tags: [ops]
+      operationId: deployProcess
+      summary: Compile and apply (create topics, deliver manifests)
+      requestBody:
+        $ref: '#/components/requestBodies/ProcessDefinition'
+      responses:
+        '202':
+          description: Deployment accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [processId, version]
+                properties:
+                  processId: { type: string }
+                  version: { type: string }
+        '422':
+          description: The definition has errors; nothing was applied
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationReport'
+
+  /api/ops/dlq:
+    get:
+      tags: [ops]
+      operationId: listDeadLetters
+      summary: List dead-letter messages of a node (ADR-042)
+      parameters:
+        - { name: processId, in: query, required: true, schema: { type: string } }
+        - { name: version, in: query, required: true, schema: { type: string } }
+        - { name: node, in: query, required: false, schema: { type: string } }
+      responses:
+        '200':
+          description: Dead letters
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DeadLetter'
+
+  /api/ops/dlq/redrive:
+    post:
+      tags: [ops]
+      operationId: redriveDeadLetters
+      summary: Republish dead letters to their origin topic (ADR-042)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [processId, version, node]
+              properties:
+                processId: { type: string }
+                version: { type: string }
+                node: { type: string }
+                processInstanceId:
+                  type: string
+                  description: Redrive only this instance; omit to redrive the whole DLQ of the node.
+      responses:
+        '200':
+          description: Number of redriven messages
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [redriven]
+                properties:
+                  redriven: { type: integer, minimum: 0 }
+
+components:
+  parameters:
+    ProcessId:
+      name: processId
+      in: path
+      required: true
+      schema:
+        type: string
+        pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+
+  requestBodies:
+    ProcessDefinition:
+      required: true
+      description: A process definition in canonical form, see process-definition.schema.json
+      content:
+        application/yaml:
+          schema: { type: string }
+        application/json:
+          schema:
+            $ref: '../process-definition.schema.json'
+
+  responses:
+    NotFound:
+      description: Not found
+
+  schemas:
+    Diagnostic:
+      type: object
+      required: [severity, code, subject, message]
+      properties:
+        severity: { type: string, enum: [ERROR, WARNING, INFO] }
+        code: { type: string, pattern: '^NTX-[A-Z][0-9]{3}$', examples: [NTX-S010] }
+        subject:
+          type: string
+          description: Logical path of the offending element, e.g. nodes[validate] or edges[a-to-b]
+        message: { type: string }
+
+    ValidationReport:
+      type: object
+      required: [valid, diagnostics]
+      properties:
+        valid: { type: boolean }
+        diagnostics:
+          type: array
+          items: { $ref: '#/components/schemas/Diagnostic' }
+
+    CompileResult:
+      type: object
+      required: [diagnostics]
+      properties:
+        diagnostics:
+          type: array
+          items: { $ref: '#/components/schemas/Diagnostic' }
+        manifests:
+          type: array
+          description: One per runtime; present only if there are no errors.
+          items:
+            $ref: '../runtime-manifest.schema.json'
+
+    DeadLetter:
+      type: object
+      required: [processInstanceId, node, reason, attempts, failedAt, originTopic]
+      properties:
+        processInstanceId: { type: string }
+        node: { type: string }
+        reason:
+          type: string
+          enum: [HANDLER_EXHAUSTED, CONDITION_FAILED, DESERIALIZATION, MIGRATION_TIMEOUT]
+        errorClass: { type: string }
+        errorMessage: { type: string }
+        attempts: { type: integer, minimum: 1 }
+        failedAt: { type: string, format: date-time }
+        originTopic: { type: string }
+        redriveCount: { type: integer, minimum: 0 }

@@ -1,0 +1,10 @@
+process: { id: loan-app, version: 1.3.0 }
+nodes:
+  - { id: start, type: trigger,   handler: com.acme.loan.StartHandler }
+  - { id: check, type: map,       handler: com.acme.loan.CheckHandler }
+  - { id: ok,    type: terminate }
+  - { id: other, type: terminate }
+edges:
+  - { from: start, to: check }
+  - { from: check, to: ok }
+  - { from: check, to: other }

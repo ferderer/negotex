@@ -1,0 +1,5 @@
+[
+  { "severity": "ERROR", "code": "NTX-S030", "subject": "nodes[island]" },
+  { "severity": "ERROR", "code": "NTX-S050", "subject": "nodes[island]" },
+  { "severity": "ERROR", "code": "NTX-S050", "subject": "nodes[island-end]" }
+]

@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://negotex.dev/schemas/handler-descriptor.schema.json",
+  "title": "Negotex handler descriptor",
+  "description": "ADR-041, ADR-029: shipped with every handler artifact (JAR, DLL, binary). Lets ops validate handlers of any language without loading code. Emitted by the project generator (ADR-034).",
+  "type": "object",
+  "required": ["descriptorVersion", "language", "handlers"],
+  "additionalProperties": false,
+  "properties": {
+    "descriptorVersion": { "const": 1 },
+    "language": { "enum": ["java", "fsharp", "rust"] },
+    "handlers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["ref", "interface", "capabilities"],
+        "additionalProperties": false,
+        "properties": {
+          "ref": {
+            "type": "string",
+            "description": "Java: qualified class name. F#: Namespace.Module.function. Rust: crate::module::function (ADR-020)."
+          },
+          "interface": {
+            "enum": ["TaskHandler", "ChoiceHandler", "FilterHandler", "WaitHandler", "TriggerHandler", "TerminateHandler", "ConditionHandler"],
+            "description": "ADR-005, ADR-016."
+          },
+          "capabilities": { "$ref": "#/$defs/capabilities" }
+        }
+      }
+    }
+  },
+
+  "$defs": {
+    "capabilities": {
+      "type": "object",
+      "description": "ADR-029. Must be a subset of the governance policy of the node the handler is deployed into.",
+      "additionalProperties": false,
+      "properties": {
+        "networkAccess": { "type": "boolean", "default": false },
+        "allowedOutboundServices": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
+        "cpuLimit": { "type": "string", "pattern": "^[0-9]+m?$", "examples": ["500m"] },
+        "memoryLimit": { "type": "string", "pattern": "^[0-9]+(KB|MB|GB)$", "examples": ["64MB"] },
+        "filesystemAccess": { "enum": ["none", "read-only", "read-write"], "default": "none" },
+        "cryptography": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }
+      }
+    }
+  }
+}

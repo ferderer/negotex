@@ -1,0 +1,8 @@
+process: { id: loan-app, version: 1.3.0 }
+nodes:
+  - { id: start,        type: trigger, handler: com.acme.loan.StartHandler }
+  - { id: go-to-market, type: map,     handler: com.acme.loan.MarketHandler }
+  - { id: done,         type: terminate }
+edges:
+  - { from: start,        to: go-to-market }
+  - { from: go-to-market, to: done }
