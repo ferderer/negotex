@@ -28,7 +28,7 @@ public class NoOpEnvelopeEventWriter implements EnvelopeEventWriter {
             case EnvelopeEvent.Failure f -> log.debug(
                     "[FAILURE] envelope={} node={} error={} retry={}/{} outcome={}",
                     f.envelope().envelopeId(), f.nodeId(),
-                    f.error().getMessage(), f.retryCount(),
+                    f.error().negotexError().code(), f.retryCount(),
                     f.maxRetries(), f.outcome());
 
             case EnvelopeEvent.Termination t -> log.debug(

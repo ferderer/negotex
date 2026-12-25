@@ -45,6 +45,8 @@ class TimescaleEnvelopeEventWriterTest {
                     """, Long.class, schema));
             assertEquals("hash", jdbc.queryForObject("SELECT envelope_hash FROM node_completions", String.class));
             assertEquals("hash", jdbc.queryForObject("SELECT envelope_hash FROM node_failures", String.class));
+            assertEquals("payload-attribute-missing",
+                    jdbc.queryForObject("SELECT error_type FROM node_failures", String.class));
             assertEquals("hash", jdbc.queryForObject("SELECT envelope_hash FROM process_terminations", String.class));
         } finally {
             jdbc.execute("DROP SCHEMA " + schema + " CASCADE");

@@ -95,7 +95,7 @@ public class TimescaleEnvelopeEventWriter implements EnvelopeEventWriter {
                             f.handlerVersion(),
                             f.envelope().previousEnvelopeHash(),
                             Timestamp.from(Instant.now()),
-                            f.error().getClass().getSimpleName(),
+                            f.error().negotexError().code(),
                             f.error().getMessage(),
                             f.retryCount(),
                             f.maxRetries(),

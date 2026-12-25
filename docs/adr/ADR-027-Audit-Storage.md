@@ -68,7 +68,8 @@ Content-addressable payload deduplication, bit-field retention classification, t
 
 **Evidence**
 
-- Three tables and their hypertables: `protocol/audit-event-schema.sql` (identical to the schema in the Timescale adapter); writer `kits/java/adapter/persistence-timescale/src/main/java/dev/negotex/persistence/TimescaleEnvelopeEventWriter.java:55,85,117`.
+- Three tables and their hypertables: `protocol/audit-event-schema.sql` (identical to the schema in the Timescale adapter); writer `kits/java/adapter/persistence-timescale/src/main/java/dev/negotex/persistence/TimescaleEnvelopeEventWriter.java:53,81,112`.
+- `node_failures.error_type` is the code of the error (`payload-attribute-missing`), `error_message` its message (ADR-048); tests `H2EnvelopeEventWriterTest`, `TimescaleEnvelopeEventWriterTest`. The error's log context is logged, not stored.
 
 **Deviations and proposed changes**
 
