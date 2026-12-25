@@ -1,6 +1,8 @@
 package dev.negotex.persistence;
 
 import dev.negotex.envelope.Envelope;
+import dev.negotex.error.HandlerError;
+import dev.negotex.error.NegotexHandlerException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.postgresql.ds.PGSimpleDataSource;
@@ -35,7 +37,7 @@ class TimescaleEnvelopeEventWriterTest {
                     Instant.EPOCH, Instant.EPOCH, Map.of());
             writer.write(new EnvelopeEvent.Completion(envelope, "start", "v1", List.of("next"), 1));
             writer.write(new EnvelopeEvent.Failure(envelope, "work", "v1",
-                    new IllegalStateException("test failure"), 0, 0, "DLQ"));
+                    new NegotexHandlerException(HandlerError.PAYLOAD_ATTRIBUTE_MISSING), 0, 0, "DLQ"));
             writer.write(new EnvelopeEvent.Termination(envelope, "end", "v1", 1));
 
             assertEquals(3L, jdbc.queryForObject("""

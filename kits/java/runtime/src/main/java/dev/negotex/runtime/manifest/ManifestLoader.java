@@ -39,13 +39,12 @@ public class ManifestLoader {
 
         if (!Files.exists(manifestPath)) {
             throw new NegotexException(NegotexRuntimeError.MANIFEST_NOT_FOUND)
-                    .with("path", manifestPath.toAbsolutePath().toString());
+                    .log("path", manifestPath.toAbsolutePath().toString());
         }
 
         if (!Files.isReadable(manifestPath)) {
-            throw new NegotexException(NegotexRuntimeError.MANIFEST_NOT_FOUND)
-                    .with("path", manifestPath.toAbsolutePath().toString())
-                    .with("reason", "file exists but is not readable");
+            throw new NegotexException(NegotexRuntimeError.MANIFEST_NOT_READABLE)
+                    .log("path", manifestPath.toAbsolutePath().toString());
         }
 
         try {
@@ -57,8 +56,7 @@ public class ManifestLoader {
             return manifest;
         } catch (IOException e) {
             throw new NegotexException(NegotexRuntimeError.MANIFEST_INVALID, e)
-                    .with("path", manifestPath.toAbsolutePath().toString())
-                    .with("cause", e.getMessage());
+                    .log("path", manifestPath.toAbsolutePath().toString());
         }
     }
 }

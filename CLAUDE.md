@@ -29,7 +29,7 @@ Something is finished when nothing more can be left out.
 
 ## Build and test
 
-Verified on 2026-11-09 with JDK 25 and Maven 3.9.16 (the build compiles with `release` 21). Guard4j `dev.guard4j:guard4j-api:1.0.0` must be in the local Maven repository (not on Maven Central).
+Verified on 2026-12-25 with JDK 25 and Maven 3.9.16 (the build compiles with `release` 21). Guard4j (`dev.guard4j:guard4j-api`, version 1.0.1) comes from Maven Central.
 
 ```bash
 mvn -pl ops/ops-model,ops/ops-compiler -am verify   # ops engine, 63 tests

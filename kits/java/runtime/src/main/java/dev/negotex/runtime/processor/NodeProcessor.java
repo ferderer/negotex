@@ -101,12 +101,19 @@ public abstract class NodeProcessor implements EnvelopeListener {
                                NegotexHandlerException e) {
         int retryCount = delivery.retryCount();
         boolean stateful = this instanceof StatefulProcessor;
-        boolean retryable = !stateful && e.error().isRetryable();
+        boolean retryable = !stateful && e.negotexError().isRetryable();
         boolean exhausted = retryCount >= ctx.maxRetries();
         String outcome = (retryable && !exhausted) ? "RETRYING" : "DLQ";
 
-        log.warn("Handler failure at node {} — envelope={} error={} stateful={} outcome={}",
-                ctx.nodeId(), envelope.envelopeId(), e.error().code(), stateful, outcome);
+        if (e.error() == HandlerError.UNEXPECTED_FAILURE) {
+            log.error("Handler failure at node {} — envelope={} error={} stateful={} outcome={}{}",
+                    ctx.nodeId(), envelope.envelopeId(), e.negotexError().code(), stateful, outcome,
+                    e.logContextLine(), e.getCause());
+        } else {
+            log.warn("Handler failure at node {} — envelope={} error={} stateful={} outcome={}{}",
+                    ctx.nodeId(), envelope.envelopeId(), e.negotexError().code(), stateful, outcome,
+                    e.logContextLine());
+        }
 
         ctx.publisher().publish(new EnvelopeEvent.Failure(
                 envelope, ctx.nodeId(), ctx.handlerVersion(), e, retryCount, ctx.maxRetries(), outcome));

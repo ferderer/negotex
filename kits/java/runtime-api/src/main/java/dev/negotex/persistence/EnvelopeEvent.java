@@ -1,6 +1,7 @@
 package dev.negotex.persistence;
 
 import dev.negotex.envelope.Envelope;
+import dev.negotex.error.NegotexException;
 
 import java.util.List;
 
@@ -31,12 +32,12 @@ public sealed interface EnvelopeEvent
         long durationMs
     ) implements EnvelopeEvent {}
 
-    /** Handler exception — retry or DLQ. */
+    /** Handler exception — retry or DLQ. {@code error_type} is the error's code. */
     record Failure(
         Envelope envelope,
         String nodeId,
         String handlerVersion,
-        Exception error,
+        NegotexException error,
         int retryCount,
         int maxRetries,
         String outcome

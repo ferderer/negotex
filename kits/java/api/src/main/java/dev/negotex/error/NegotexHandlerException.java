@@ -5,30 +5,34 @@ import dev.guard4j.error.Guard4jException;
 /**
  * Exception thrown by Negotex handlers to signal a handled failure.
  *
- * <p>Extends {@link Guard4jException} typed to {@link NegotexError}, giving the
- * processor direct access to all three error dimensions without casting:
+ * <p>The processor reads the {@link NegotexError} through {@link #negotexError()}:
  * <ul>
- *   <li>{@code error().isRetryable()} — drives {@code outcome} in {@code node_failures}</li>
- *   <li>{@code error().code()}        — written to {@code node_failures.error_type}</li>
- *   <li>{@code error().message()}     — written to {@code node_failures.error_message}</li>
- *   <li>{@code error().severity()}    — sets log level and VictoriaMetrics label</li>
- *   <li>{@code data()}                — written to {@code node_failures.error_context}</li>
+ *   <li>{@code isRetryable()} decides between a retry and the {@code DLQ} outcome in
+ *       {@code node_failures}; it follows from the category ({@code SYSTEM} and
+ *       {@code EXTERNAL} are retryable)</li>
+ *   <li>{@code code()} is written to {@code node_failures.error_type}</li>
+ *   <li>{@code message()} is written to {@code node_failures.error_message}</li>
  * </ul>
+ * The log context ({@link #log(String, Object)}) is appended to the processor's warning line
+ * and is not stored in the audit tables.
  *
  * <p>Usage in a handler:
  * <pre>{@code
  * throw new NegotexHandlerException(LoanError.CREDIT_BUREAU_TIMEOUT)
- *     .with("bureauId", "experian")
- *     .with("timeoutMs", 5000);
+ *     .log("bureauId", "experian")
+ *     .log("timeoutMs", 5000);
  * }</pre>
  *
  * <p>To wrap an underlying cause:
  * <pre>{@code
  * } catch (IOException e) {
  *     throw new NegotexHandlerException(LoanError.CREDIT_BUREAU_TIMEOUT, e)
- *         .with("bureauId", "experian");
+ *         .log("bureauId", "experian");
  * }
  * }</pre>
+ *
+ * <p>Payload values are business data: keep them out of the log context and out of messages.
+ * A cause whose message can quote payload values is not passed.
  *
  * <p>Any unchecked exception that is <em>not</em> a {@code NegotexHandlerException}
  * is caught by the processor and treated as {@link HandlerError#UNEXPECTED_FAILURE}

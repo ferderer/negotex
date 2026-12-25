@@ -120,14 +120,14 @@ public class ExtractorResolver {
                 if (arg instanceof Class<?> cls) {
                     return cls;
                 }
-                throw new NegotexException(NegotexRuntimeError.HANDLER_CLASS_NOT_FOUND)
-                    .with("handler", handlerClass.getName())
-                    .with("reason", "Type argument " + index + " is not a concrete class: " + arg);
+                throw new NegotexException(NegotexRuntimeError.HANDLER_TYPE_ARGUMENT_NOT_CLASS)
+                    .log("handler", handlerClass.getName())
+                    .log("index", index)
+                    .log("typeArgument", arg.getTypeName());
             }
         }
-        throw new NegotexException(NegotexRuntimeError.HANDLER_CLASS_NOT_FOUND)
-            .with("handler", handlerClass.getName())
-            .with("reason", "Does not directly implement TaskHandler<I, O>");
+        throw new NegotexException(NegotexRuntimeError.HANDLER_NOT_TASK_HANDLER)
+            .log("handler", handlerClass.getName());
     }
 
     // ── Class loading and instantiation ───────────────────────────────────────
@@ -137,10 +137,8 @@ public class ExtractorResolver {
             return Class.forName(className, true, handlerClass.getClassLoader());
         } catch (ClassNotFoundException e) {
             throw new NegotexException(errorOnMissing, e)
-                .with("className", className)
-                .with("handler", handlerClass.getName())
-                .with("reason", "Ensure the handler JAR was compiled with "
-                    + "negotex-annotation-processor on the annotation processor path");
+                .log("className", className)
+                .log("handler", handlerClass.getName());
         }
     }
 
@@ -152,16 +150,13 @@ public class ExtractorResolver {
             var constructor = cls.getDeclaredConstructor( dev.negotex.payload.PayloadConversions.class);
             return (T) constructor.newInstance(conversions);
         } catch (NoSuchMethodException e) {
-            throw new NegotexException(errorOnFailure, e)
-                .with("class", cls.getName())
-                .with("handler", handlerClass.getName())
-                .with("reason", "Expected constructor (PayloadConversions) not found — "
-                    + "version mismatch between annotation processor and runtime API?");
+            throw new NegotexException(NegotexRuntimeError.EXTRACTOR_CONSTRUCTOR_NOT_FOUND, e)
+                .log("class", cls.getName())
+                .log("handler", handlerClass.getName());
         } catch (ReflectiveOperationException e) {
             throw new NegotexException(errorOnFailure, e)
-                .with("class", cls.getName())
-                .with("handler", handlerClass.getName())
-                .with("cause", e.getMessage());
+                .log("class", cls.getName())
+                .log("handler", handlerClass.getName());
         }
     }
 }

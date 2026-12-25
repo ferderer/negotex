@@ -92,9 +92,8 @@ public class KafkaEnvelopeTransport implements EnvelopeTransport {
         } catch (ExecutionException | TimeoutException | InterruptedException e) {
             if (e instanceof InterruptedException) Thread.currentThread().interrupt();
             throw new NegotexException(NegotexRuntimeError.KAFKA_CONNECTION_FAILED, e)
-                    .with("topic", topic)
-                    .with("envelopeId", envelope.envelopeId())
-                    .with("cause", e.getMessage());
+                    .log("topic", topic)
+                    .log("envelopeId", envelope.envelopeId());
         }
     }
 

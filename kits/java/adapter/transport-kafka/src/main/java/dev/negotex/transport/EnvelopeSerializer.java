@@ -49,9 +49,9 @@ public class EnvelopeSerializer {
             return mapper.writeValueAsBytes(envelope);
         }
         catch (JacksonException e) {
-            throw new NegotexException(NegotexRuntimeError.ENVELOPE_SERIALISATION_FAILED, e)
-                .with("envelopeId", envelope.envelopeId())
-                .with("cause", e.getMessage());
+            // No cause: Jackson's message can quote payload values, which are business data.
+            throw new NegotexException(NegotexRuntimeError.ENVELOPE_SERIALISATION_FAILED)
+                .log("envelopeId", envelope.envelopeId());
         }
     }
 
@@ -68,8 +68,8 @@ public class EnvelopeSerializer {
             return mapper.readValue(bytes, Envelope.class);
         }
         catch (JacksonException e) {
-            throw new NegotexException(NegotexRuntimeError.ENVELOPE_DESERIALISATION_FAILED, e)
-                .with("cause", e.getMessage());
+            // No cause: Jackson's message can quote payload values, which are business data.
+            throw new NegotexException(NegotexRuntimeError.ENVELOPE_DESERIALISATION_FAILED);
         }
     }
 }

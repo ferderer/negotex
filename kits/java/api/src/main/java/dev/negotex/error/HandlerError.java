@@ -29,6 +29,35 @@ public enum HandlerError implements NegotexError {
      */
     PAYLOAD_EXTRACTION_FAILED("Failed to extract typed input from envelope payload", Category.SYSTEM, Severity.ERROR),
 
+    /** A payload attribute the handler input requires is absent. */
+    PAYLOAD_ATTRIBUTE_MISSING("Required payload attribute is absent", Category.SYSTEM, Severity.ERROR),
+
+    /** The handler output uses a payload key with the reserved '_' prefix. */
+    PAYLOAD_KEY_RESERVED("Payload key uses the reserved '_' prefix", Category.SYSTEM, Severity.ERROR),
+
+    /** The handler output would overwrite an existing attribute; the payload is additive (ADR-002). */
+    PAYLOAD_ATTRIBUTE_EXISTS("Payload attribute already exists; handler output must not overwrite it",
+            Category.SYSTEM, Severity.ERROR),
+
+    /** A Choice handler selected no edge and the node has no default edge. */
+    CHOICE_NO_DEFAULT_EDGE("No default edge configured on Choice node", Category.SYSTEM, Severity.ERROR),
+
+    /** A Choice handler returned an edge ID that is not an outgoing edge of the node. */
+    CHOICE_UNKNOWN_EDGE("Choice handler returned an unknown edge ID", Category.SYSTEM, Severity.ERROR),
+
+    /** The transport delivered to a Join without the incoming edge, so the branch cannot be correlated. */
+    JOIN_INCOMING_EDGE_MISSING("Delivery to Join carries no incoming edge; the branch cannot be correlated",
+            Category.SYSTEM, Severity.ERROR),
+
+    /** The branches of a Join do not share the same base hash. */
+    JOIN_BASE_HASH_MISMATCH("Join branches have different base hashes", Category.SYSTEM, Severity.ERROR),
+
+    /** Two branches of a Join carry different values for the same attribute. */
+    JOIN_ATTRIBUTE_CONFLICT("Attribute conflict during merge", Category.SYSTEM, Severity.ERROR),
+
+    /** Deep merge of a Join found different values at the same leaf. */
+    JOIN_DEEP_MERGE_CONFLICT("Deep merge conflict at leaf level", Category.SYSTEM, Severity.ERROR),
+
     /**
      * No handler is registered for this node in the current runtime.
      * Indicates a deployment configuration error.

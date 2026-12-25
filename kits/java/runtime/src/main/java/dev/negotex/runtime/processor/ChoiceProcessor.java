@@ -38,16 +38,14 @@ public class ChoiceProcessor extends NodeProcessor {
             return ctx.outgoingEdges().stream()
                     .filter(EdgeManifest::defaultEdge).findFirst()
                     .map(EdgeManifest::topicName)
-                    .orElseThrow(() -> new NegotexHandlerException(HandlerError.UNEXPECTED_FAILURE)
-                            .with("nodeId", ctx.nodeId())
-                            .with("reason", "No default edge configured on Choice node"));
+                    .orElseThrow(() -> new NegotexHandlerException(HandlerError.CHOICE_NO_DEFAULT_EDGE)
+                            .log("nodeId", ctx.nodeId()));
         }
         return ctx.outgoingEdges().stream()
                 .filter(e -> selectedEdgeId.equals(e.id())).findFirst()
                 .map(EdgeManifest::topicName)
-                .orElseThrow(() -> new NegotexHandlerException(HandlerError.UNEXPECTED_FAILURE)
-                        .with("nodeId", ctx.nodeId())
-                        .with("selectedEdgeId", selectedEdgeId)
-                        .with("reason", "Handler returned unknown edge ID"));
+                .orElseThrow(() -> new NegotexHandlerException(HandlerError.CHOICE_UNKNOWN_EDGE)
+                        .log("nodeId", ctx.nodeId())
+                        .log("selectedEdgeId", selectedEdgeId));
     }
 }

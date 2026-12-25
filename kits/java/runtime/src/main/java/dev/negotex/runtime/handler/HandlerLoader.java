@@ -68,8 +68,8 @@ public class HandlerLoader {
     private void validateGovernance(NodeManifest node) {
         if (node.mode() == HandlerMode.DIRTY && node.governance() == null) {
             throw new NegotexException(NegotexRuntimeError.DIRTY_HANDLER_NO_GOVERNANCE)
-                .with("nodeId", node.id())
-                .with("handler", node.handler().handlerClass());
+                .log("nodeId", node.id())
+                .log("handler", node.handler().handlerClass());
         }
     }
 
@@ -80,7 +80,7 @@ public class HandlerLoader {
             return Class.forName(className);
         } catch (ClassNotFoundException e) {
             throw new NegotexException(NegotexRuntimeError.HANDLER_CLASS_NOT_FOUND, e)
-                .with("className", className);
+                .log("className", className);
         }
     }
 
@@ -90,15 +90,13 @@ public class HandlerLoader {
         try {
             return handlerClass.getDeclaredConstructor().newInstance();
         } catch (NoSuchMethodException e) {
-            throw new NegotexException(NegotexRuntimeError.HANDLER_INSTANTIATION_FAILED, e)
-                .with("nodeId", nodeId)
-                .with("handler", handlerClass.getName())
-                .with("reason", "PURE handler requires a public no-arg constructor");
+            throw new NegotexException(NegotexRuntimeError.PURE_HANDLER_NO_CONSTRUCTOR, e)
+                .log("nodeId", nodeId)
+                .log("handler", handlerClass.getName());
         } catch (ReflectiveOperationException e) {
             throw new NegotexException(NegotexRuntimeError.HANDLER_INSTANTIATION_FAILED, e)
-                .with("nodeId", nodeId)
-                .with("handler", handlerClass.getName())
-                .with("cause", e.getMessage());
+                .log("nodeId", nodeId)
+                .log("handler", handlerClass.getName());
         }
     }
 
@@ -111,11 +109,9 @@ public class HandlerLoader {
                 .createBean(handlerClass);
         }
         catch (IllegalStateException | BeansException e) {
-            throw new NegotexException(NegotexRuntimeError.HANDLER_INSTANTIATION_FAILED, e)
-                .with("nodeId", nodeId)
-                .with("handler", handlerClass.getName())
-                .with("reason", "DIRTY handler instantiation failed — check @Configuration beans in handler JAR")
-                .with("cause", e.getMessage());
+            throw new NegotexException(NegotexRuntimeError.DIRTY_HANDLER_INSTANTIATION_FAILED, e)
+                .log("nodeId", nodeId)
+                .log("handler", handlerClass.getName());
         }
     }
 }

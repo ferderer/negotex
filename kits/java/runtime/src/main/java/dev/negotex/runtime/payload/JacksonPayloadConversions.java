@@ -3,6 +3,7 @@ package dev.negotex.runtime.payload;
 import dev.negotex.error.HandlerError;
 import dev.negotex.error.NegotexHandlerException;
 import dev.negotex.payload.PayloadConversions;
+import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -30,21 +31,20 @@ public final class JacksonPayloadConversions implements PayloadConversions {
     @SuppressWarnings("unchecked")
     public <T> T convert(Object value, Class<T> targetType, String key) {
         if (value == null) {
-            throw new NegotexHandlerException(HandlerError.PAYLOAD_EXTRACTION_FAILED)
-                    .with("key", key)
-                    .with("reason", "Required payload attribute is absent");
+            throw new NegotexHandlerException(HandlerError.PAYLOAD_ATTRIBUTE_MISSING)
+                    .log("key", key);
         }
         if (targetType.isInstance(value)) {
             return (T) value;
         }
         try {
             return mapper.convertValue(value, targetType);
-        } catch (IllegalArgumentException e) {
-            throw new NegotexHandlerException(HandlerError.PAYLOAD_EXTRACTION_FAILED, e)
-                    .with("key", key)
-                    .with("sourceType", value.getClass().getSimpleName())
-                    .with("targetType", targetType.getSimpleName())
-                    .with("cause", e.getMessage());
+        } catch (JacksonException e) {
+            // No cause: Jackson's message can quote the payload value, which is business data.
+            throw new NegotexHandlerException(HandlerError.PAYLOAD_EXTRACTION_FAILED)
+                    .log("key", key)
+                    .log("sourceType", value.getClass().getSimpleName())
+                    .log("targetType", targetType.getSimpleName());
         }
     }
 
@@ -52,15 +52,12 @@ public final class JacksonPayloadConversions implements PayloadConversions {
     public Map<String, Object> insert(String key, Object value,
                                       Map<String, Object> payload) {
         if (key.startsWith("_")) {
-            throw new NegotexHandlerException(HandlerError.PAYLOAD_EXTRACTION_FAILED)
-                    .with("key", key)
-                    .with("reason", "Payload key uses reserved '_' prefix");
+            throw new NegotexHandlerException(HandlerError.PAYLOAD_KEY_RESERVED)
+                    .log("key", key);
         }
         if (payload.containsKey(key)) {
-            throw new NegotexHandlerException(HandlerError.PAYLOAD_EXTRACTION_FAILED)
-                    .with("key", key)
-                    .with("reason", "Payload attribute already exists — "
-                            + "handler output must not overwrite existing attributes");
+            throw new NegotexHandlerException(HandlerError.PAYLOAD_ATTRIBUTE_EXISTS)
+                    .log("key", key);
         }
         var enriched = new HashMap<>(payload);
         enriched.put(key, value);

@@ -51,11 +51,9 @@ public class JoinProcessor extends NodeProcessor implements StatefulProcessor {
     protected void process(Envelope incoming, DeliveryContext delivery, long startedAt) {
         String edgeId = delivery.incomingEdge();
         if (edgeId == null) {
-            throw new NegotexHandlerException(HandlerError.UNEXPECTED_FAILURE)
-                    .with("nodeId", ctx.nodeId())
-                    .with("envelopeId", incoming.envelopeId())
-                    .with("reason", "DeliveryContext.incomingEdge is null — "
-                            + "transport contract violation; cannot correlate branch");
+            throw new NegotexHandlerException(HandlerError.JOIN_INCOMING_EDGE_MISSING)
+                    .log("nodeId", ctx.nodeId())
+                    .log("envelopeId", incoming.envelopeId());
         }
 
         String correlationId = incoming.processInstanceId() + "." + ctx.nodeId();
@@ -105,10 +103,9 @@ public class JoinProcessor extends NodeProcessor implements StatefulProcessor {
     private void verifyHashes(List<Envelope> envelopes, Envelope last) {
         String baseHash = (String) envelopes.get(0).payload().get("_hash");
         if (envelopes.stream().anyMatch(e -> !baseHash.equals(e.payload().get("_hash")))) {
-            throw new NegotexHandlerException(HandlerError.UNEXPECTED_FAILURE)
-                    .with("nodeId", ctx.nodeId())
-                    .with("processInstanceId", last.processInstanceId())
-                    .with("reason", "Envelopes have different base hashes");
+            throw new NegotexHandlerException(HandlerError.JOIN_BASE_HASH_MISMATCH)
+                    .log("nodeId", ctx.nodeId())
+                    .log("processInstanceId", last.processInstanceId());
         }
     }
 
@@ -118,10 +115,9 @@ public class JoinProcessor extends NodeProcessor implements StatefulProcessor {
             for (var entry : e.payload().entrySet()) {
                 if (merged.containsKey(entry.getKey())
                         && !merged.get(entry.getKey()).equals(entry.getValue())) {
-                    throw new NegotexHandlerException(HandlerError.UNEXPECTED_FAILURE)
-                            .with("nodeId", ctx.nodeId())
-                            .with("conflictKey", entry.getKey())
-                            .with("reason", "Attribute conflict during merge");
+                    throw new NegotexHandlerException(HandlerError.JOIN_ATTRIBUTE_CONFLICT)
+                            .log("nodeId", ctx.nodeId())
+                            .log("conflictKey", entry.getKey());
                 }
                 merged.put(entry.getKey(), entry.getValue());
             }
@@ -141,10 +137,9 @@ public class JoinProcessor extends NodeProcessor implements StatefulProcessor {
                         return Map.copyOf(m);
                     }
                     if (existing.equals(incoming)) return existing;
-                    throw new NegotexHandlerException(HandlerError.UNEXPECTED_FAILURE)
-                            .with("nodeId", ctx.nodeId())
-                            .with("conflictKey", entry.getKey())
-                            .with("reason", "Deep merge conflict at leaf level");
+                    throw new NegotexHandlerException(HandlerError.JOIN_DEEP_MERGE_CONFLICT)
+                            .log("nodeId", ctx.nodeId())
+                            .log("conflictKey", entry.getKey());
                 });
             }
         }

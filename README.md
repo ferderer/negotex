@@ -139,7 +139,7 @@ docs/                          arc42, ADRs, designs not built yet
 
 ## Build
 
-Prerequisites: JDK 21 or newer (the root POM compiles with `release` 21; verified 2026-11-09 with JDK 25), Maven 3.9+, and Guard4j in the local Maven repository: `dev.guard4j:guard4j-api:1.0.0` is not on Maven Central (the build does not need `guard4j-spring-boot-starter`).
+Prerequisites: JDK 21 or newer (the root POM compiles with `release` 21; verified 2026-12-25 with JDK 25) and Maven 3.9+. Guard4j (`dev.guard4j:guard4j-api:1.0.1`) comes from Maven Central; the build does not need `guard4j-spring-boot-starter`.
 
 ```bash
 # ops engine and its tests (63 tests)
