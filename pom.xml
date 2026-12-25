@@ -144,6 +144,11 @@
                 <artifactId>guard4j-api</artifactId>
                 <version>${guard4j.version}</version>
             </dependency>
+            <dependency>
+                <groupId>dev.guard4j</groupId>
+                <artifactId>guard4j-archunit</artifactId>
+                <version>${guard4j.version}</version>
+            </dependency>
 
             <!-- ── Infrastructure clients ────────────────────────────────── -->
             <dependency>

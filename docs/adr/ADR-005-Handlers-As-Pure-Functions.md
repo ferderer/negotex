@@ -118,7 +118,7 @@ At deployment, the process compiler validates mode against the node's governance
 **Evidence**
 
 - Handler interfaces: `kits/java/api/src/main/java/dev/negotex/handler/TaskHandler.java:14`, `ChoiceHandler.java:11`, `FilterHandler.java:12`, `WaitHandler.java:14`, `TriggerHandler.java:12`, `TerminateHandler.java:11`.
-- PURE via no-arg constructor and DIRTY via `AutowireCapableBeanFactory.createBean`: `kits/java/runtime/src/main/java/dev/negotex/runtime/handler/HandlerLoader.java:18-21,111`. A DIRTY handler without governance policy is rejected: `HandlerLoader.java:47`, `kits/java/runtime-api/src/main/java/dev/negotex/error/NegotexRuntimeError.java:29`.
+- PURE via no-arg constructor and DIRTY via `AutowireCapableBeanFactory.createBean`: `kits/java/runtime/src/main/java/dev/negotex/runtime/handler/HandlerLoader.java:18-21,109`. A DIRTY handler without governance policy is rejected: `HandlerLoader.java:47`, `kits/java/runtime-api/src/main/java/dev/negotex/error/NegotexRuntimeError.java:38`.
 
 **Deviations and proposed changes**
 

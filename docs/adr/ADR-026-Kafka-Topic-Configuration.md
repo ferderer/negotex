@@ -54,7 +54,7 @@ The naming convention makes topic purpose immediately readable from the broker's
 
 **Evidence**
 
-- Naming and ID rules: `ops/ops-model/src/main/java/dev/negotex/ops/model/TopicNames.java:13`, `ops/ops-model/src/main/java/dev/negotex/ops/model/Ids.java`, test vectors `protocol/topic-naming-vectors.json` run by `ops/ops-model/src/test/java/dev/negotex/ops/model/TopicNamesVectorsTest.java`; `kits/java/adapter/transport-kafka/src/main/java/dev/negotex/transport/KafkaEnvelopeTransport.java:102` subscribes with a consumer group per node.
+- Naming and ID rules: `ops/ops-model/src/main/java/dev/negotex/ops/model/TopicNames.java:13`, `ops/ops-model/src/main/java/dev/negotex/ops/model/Ids.java`, test vectors `protocol/topic-naming-vectors.json` run by `ops/ops-model/src/test/java/dev/negotex/ops/model/TopicNamesVectorsTest.java`; `kits/java/adapter/transport-kafka/src/main/java/dev/negotex/transport/KafkaEnvelopeTransport.java:101` subscribes with a consumer group per node.
 
 **Deviations and proposed changes**
 

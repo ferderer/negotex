@@ -60,6 +60,17 @@
             <artifactId>negotex-correlation-inmemory</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Guard4jRulesTest checks the Kafka adapter too; architecture rules, ADR-048 -->
+        <dependency>
+            <groupId>dev.negotex</groupId>
+            <artifactId>negotex-transport-kafka</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>dev.guard4j</groupId>
+            <artifactId>guard4j-archunit</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>

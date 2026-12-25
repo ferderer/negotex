@@ -109,7 +109,7 @@ A branch parked in a DLQ keeps the Join waiting. Valkey TTLs for Join state must
 
 **Evidence**
 
-- Retry: `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/NodeProcessor.java:100-125` re-sends the envelope to the incoming topic through `sendRetry` (`kits/java/adapter/transport-kafka/src/main/java/dev/negotex/transport/KafkaEnvelopeTransport.java:75`) with the header `x-negotex-retry-count` (`kits/java/adapter/transport-kafka/src/main/java/dev/negotex/transport/KafkaEnvelopeTransport.java:41`), for stateless nodes only; Join and Wait go directly to the DLQ. No backoff (searched `kits/` for `backoff`: none).
+- Retry: `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/NodeProcessor.java:100-135` re-sends the envelope to the incoming topic through `sendRetry` (`kits/java/adapter/transport-kafka/src/main/java/dev/negotex/transport/KafkaEnvelopeTransport.java:75`) with the header `x-negotex-retry-count` (`kits/java/adapter/transport-kafka/src/main/java/dev/negotex/transport/KafkaEnvelopeTransport.java:41`), for stateless nodes only; Join and Wait go directly to the DLQ. No backoff (searched `kits/` for `backoff`: none).
 - DLQ: the failure is audited with the outcome `DLQ`, but nothing is sent to a DLQ topic: searched `kits/` for dlq producers, only comments mention it. `protocol/topic-naming.md:44-47` leaves retry topics unspecified.
 
 **Deviations and proposed changes**

@@ -117,7 +117,7 @@ Jackson is used as a fallback converter for complex objects. The handler itself 
 **Evidence**
 
 - `kits/java/runtime-api/src/main/java/dev/negotex/envelope/Envelope.java:21` immutable record with `Map.copyOf(payload)`; `withPayload` (additive enrichment) and `enterNode` return new instances.
-- `_hash` of the initial payload: `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/TriggerProcessor.java:47-52`; Join compares it: `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/JoinProcessor.java:106`.
+- `_hash` of the initial payload: `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/TriggerProcessor.java:47-52`; Join compares it: `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/JoinProcessor.java:104`.
 
 **Deviations and proposed changes**
 

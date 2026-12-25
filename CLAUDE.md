@@ -29,7 +29,7 @@ Something is finished when nothing more can be left out.
 
 ## Build and test
 
-Verified on 2026-12-25 with JDK 25 and Maven 3.9.16 (the build compiles with `release` 21). Guard4j (`dev.guard4j:guard4j-api`, version 1.0.1) comes from Maven Central.
+Verified on 2026-12-25 with JDK 25 and Maven 3.9.16 (the build compiles with `release` 21). Guard4j (`dev.guard4j:guard4j-api` and, in test scope, `guard4j-archunit`, version 1.0.1) comes from Maven Central.
 
 ```bash
 mvn -pl ops/ops-model,ops/ops-compiler -am verify   # ops engine, 63 tests
@@ -37,7 +37,7 @@ mvn verify -Dinvoker.skip=true                      # kit + ops
 mvn verify                                          # also runs the 13 annotation-processor invoker projects
 ```
 
-The kit has few tests: the invoker projects, `HashChainProofTest` in `runtime-api` and the Timescale writer integration test; the ops modules have 63.
+The kit has few tests: the invoker projects, `HashChainProofTest` in `runtime-api`, the failure, failure-analyzer and Guard4j rule tests in `runtime`, the H2 writer test, `EnvelopeSerializerTest` and the Timescale writer integration test; the ops modules have 63.
 
 The Timescale writer integration test runs only when `NEGOTEX_TEST_TIMESCALE_JDBC_URL` points to a database with the TimescaleDB extension in `public`, e.g. `jdbc:postgresql://localhost:5432/postgres?user=postgres&password=...` against `timescale/timescaledb`; it works in an isolated, temporary schema.
 
@@ -60,7 +60,7 @@ ADRs live in `docs/adr/` as `ADR-NNN-*.md`, indexed in `docs/ADRs.md`. Each ADR 
 - Processors publish only via Publisher.publish(event) and commit(), with the ack held in the transport. Infrastructure interfaces live in runtime-api, implementations in kits/java/adapter/* modules. Providers are composed freely per role (transport, correlation, persistence) and resolved at startup by ID (ADR-003, ADR-046); no @ConditionalOnProperty. The code still composes by starter, see the deviations in ADR-003.
 - Retry (current code): stateless nodes only, via `sendRetry` to the incoming topic with `x-negotex-retry-count`; Join and Wait do not retry. The target is ADR-042 (in-process retry with backoff, per-node DLQ topic, redrive in `ops`); implement against the ADR.
 - Audit goes to node_completions, node_failures and process_terminations (no ENTERED event), in write mode `async` or `transactional` depending on the composition (ADR-044); `auditCertification` requires `transactional`. Every row carries handler_version and envelope_hash.
-- Errors are exceptions based on Guard4j (NegotexError, NegotexException/NegotexHandlerException). Do not use result types. Add new exception classes only when they are caught separately.
+- Errors are exceptions based on Guard4j (NegotexError, NegotexException/NegotexHandlerException, ADR-048). Do not use result types. Add new exception classes only when they are caught separately. A fixed reason is an error constant of its own, not a generic constant with text. Context goes to `log` (identifiers only, never payload values); Negotex logs it itself. Never attach `getMessage()` of a caught exception: pass it as cause, and in payload conversion and envelope serialisation pass no cause at all, since Jackson's messages can quote payload values (`Guard4jRulesTest`).
 - Database schema: plain SQL files today (`protocol/audit-event-schema.sql`, copy in the Timescale adapter); no Flyway in the code. If migrations are introduced, use timestamp versions (VyyyyMMddHHmmss__name.sql).
 - Kubernetes/operator support is Enterprise-only (ECP in Rust); the OSS deployment boundary is Docker Compose. The ECP never executes workflow logic.
 

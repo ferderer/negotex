@@ -42,6 +42,7 @@ The published decisions of Negotex. Each ADR states the decision as it stands to
 | [ADR-021](adr/ADR-021-Handler-Packaging.md) | Handler packaging and deployment modes | Accepted | Partial |
 | [ADR-022](adr/ADR-022-Runtime-Manifest.md) | Runtime manifest | Accepted | Partial |
 | [ADR-023](adr/ADR-023-Zero-Downtime-Versioning.md) | Zero-downtime versioning | Accepted | Not implemented |
+| [ADR-048](adr/ADR-048-Errors.md) | Errors with Guard4j | Accepted | Implemented |
 
 ## Level 4 — Infrastructure
 

@@ -57,7 +57,7 @@ Valkey TTL on pending envelopes should cover the maximum expected branch duratio
 
 **Evidence**
 
-- `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/JoinProcessor.java:33`; `_hash` check at `:106`; all four strategies in `kits/java/runtime-api/src/main/java/dev/negotex/manifest/MergeStrategy.java:8-14` (attribute-merge, first-wins, collect-all, deep-merge).
+- `kits/java/runtime/src/main/java/dev/negotex/runtime/processor/JoinProcessor.java:33`; `_hash` check at `:104`; all four strategies in `kits/java/runtime-api/src/main/java/dev/negotex/manifest/MergeStrategy.java:8-14` (attribute-merge, first-wins, collect-all, deep-merge).
 - State in Valkey: `kits/java/adapter/correlation-valkey/src/main/java/dev/negotex/state/ValkeyCorrelationStore.java:41`.
 
 **Deviations and proposed changes**
