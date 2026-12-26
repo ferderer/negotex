@@ -17,7 +17,7 @@ Errors are exceptions based on Guard4j (`dev.guard4j:guard4j-api`), not result t
 
 - An error is a constant of an enum that implements `NegotexError` (`Guard4jError`, `Categorizable`, `Severable`): `HandlerError` for failures the processor raises, `NegotexRuntimeError` for startup and infrastructure, and an enum of the handler author for business failures. A fixed reason is a constant of its own, whose message carries the text.
 - It is thrown as `NegotexException`, or as `NegotexHandlerException` where the processor catches it. `negotexError()` gives the error without a cast.
-- Retry follows the category: `SYSTEM` and `EXTERNAL` are retryable, and the processor retries a retryable error of a stateless node until `maxRetries` (ADR-042).
+- Retry follows the category: `SYSTEM` and `EXTERNAL` are retryable, and the processor retries a retryable error of a stateless node until `maxRetries` (ADR-042). A failure that a retry with the same envelope repeats is `INTERNAL` and ends in the dead letter at once: the payload errors (`PAYLOAD_*`), the Choice errors (`CHOICE_*`) and the Join errors (`JOIN_*`), although Join, being stateful, never retries anyway.
 - `node_failures.error_type` is the error's `code()`, `error_message` its `message()` (ADR-027).
 - Context goes to `log` only; `expose` has no reader. The log context holds identifiers (node, envelope, edge, class names, file paths), never payload values. Negotex writes it itself: `NodeProcessor` appends it as `key=value` to its failure line, in the format of Guard4j's error line; `NegotexFailureAnalyzer` prints error, message and log context when a `NegotexException` stops the startup, since Guard4j keeps `toString()` free of context.
 - The message of a caught exception is never attached. The exception is passed as cause instead, except where its message can quote payload values: payload conversion (`dev.negotex.runtime.payload`) and envelope serialisation (`EnvelopeSerializer`) pass no cause.
@@ -47,5 +47,4 @@ Errors are exceptions based on Guard4j (`dev.guard4j:guard4j-api`), not result t
 
 **Deviations and proposed changes**
 
-- The payload errors (`PAYLOAD_*`) and the Choice errors are `SYSTEM` and therefore retried, although a retry with the same payload fails the same way. The categories were kept when the constants were split, so that retry behaviour did not change with the move to Guard4j 1.0; `INTERNAL` would end them in the dead letter at once.
 - `NoOpEnvelopeEventWriter` logs the code instead of storing it and has no test; the module is to be removed (ADR-044).

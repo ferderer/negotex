@@ -41,48 +41,48 @@ class ProcessorFailureTest {
     private final JacksonPayloadConversions conversions = new JacksonPayloadConversions();
 
     @Test
-    void choiceWithoutDefaultEdgeRetries() {
+    void choiceWithoutDefaultEdgeGoesToDlq() {
         var choice = new ChoiceProcessor(context(List.of(edge("a", false))), (ChoiceHandler) payload -> null);
         choice.onEnvelope(received(envelope(Map.of()), "start-to-decide"));
-        assertFailure(HandlerError.CHOICE_NO_DEFAULT_EDGE, "RETRYING");
+        assertDeadLetter(HandlerError.CHOICE_NO_DEFAULT_EDGE);
     }
 
     @Test
-    void choiceWithUnknownEdgeRetries() {
+    void choiceWithUnknownEdgeGoesToDlq() {
         var choice = new ChoiceProcessor(context(List.of(edge("a", true))), (ChoiceHandler) payload -> "decide-to-b");
         choice.onEnvelope(received(envelope(Map.of()), "start-to-decide"));
-        assertFailure(HandlerError.CHOICE_UNKNOWN_EDGE, "RETRYING");
+        assertDeadLetter(HandlerError.CHOICE_UNKNOWN_EDGE);
     }
 
     @Test
-    void missingPayloadAttributeRetries() {
+    void missingPayloadAttributeGoesToDlq() {
         map(payload -> conversions.convert(payload.get("amount"), Integer.class, "amount"), (out, p) -> p)
                 .onEnvelope(received(envelope(Map.of()), "start-to-work"));
-        assertFailure(HandlerError.PAYLOAD_ATTRIBUTE_MISSING, "RETRYING");
+        assertDeadLetter(HandlerError.PAYLOAD_ATTRIBUTE_MISSING);
     }
 
     @Test
-    void unconvertiblePayloadAttributeRetriesWithoutCause() {
+    void unconvertiblePayloadAttributeGoesToDlqWithoutCause() {
         map(payload -> conversions.convert(payload.get("amount"), Integer.class, "amount"), (out, p) -> p)
                 .onEnvelope(received(envelope(Map.of("amount", "secret-value")), "start-to-work"));
-        assertFailure(HandlerError.PAYLOAD_EXTRACTION_FAILED, "RETRYING");
+        assertDeadLetter(HandlerError.PAYLOAD_EXTRACTION_FAILED);
         var error = ((EnvelopeEvent.Failure) events.getFirst()).error();
         assertThat(error.getCause()).isNull();
         assertThat(error.logContextLine()).doesNotContain("secret-value");
     }
 
     @Test
-    void reservedPayloadKeyRetries() {
+    void reservedPayloadKeyGoesToDlq() {
         map(payload -> payload, (out, p) -> conversions.insert("_internal", 1, p))
                 .onEnvelope(received(envelope(Map.of()), "start-to-work"));
-        assertFailure(HandlerError.PAYLOAD_KEY_RESERVED, "RETRYING");
+        assertDeadLetter(HandlerError.PAYLOAD_KEY_RESERVED);
     }
 
     @Test
-    void existingPayloadAttributeRetries() {
+    void existingPayloadAttributeGoesToDlq() {
         map(payload -> payload, (out, p) -> conversions.insert("amount", 2, p))
                 .onEnvelope(received(envelope(Map.of("amount", 1)), "start-to-work"));
-        assertFailure(HandlerError.PAYLOAD_ATTRIBUTE_EXISTS, "RETRYING");
+        assertDeadLetter(HandlerError.PAYLOAD_ATTRIBUTE_EXISTS);
     }
 
     @Test
@@ -102,33 +102,33 @@ class ProcessorFailureTest {
     @Test
     void joinWithoutIncomingEdgeGoesToDlq() {
         join(MergeStrategy.ATTRIBUTE_MERGE).onEnvelope(received(envelope(Map.of()), null));
-        assertFailure(HandlerError.JOIN_INCOMING_EDGE_MISSING, "DLQ");
+        assertDeadLetter(HandlerError.JOIN_INCOMING_EDGE_MISSING);
     }
 
     @Test
     void joinWithDifferentBaseHashesGoesToDlq() {
         joinBranches(MergeStrategy.ATTRIBUTE_MERGE, Map.of("_hash", "x"), Map.of("_hash", "y"));
-        assertFailure(HandlerError.JOIN_BASE_HASH_MISMATCH, "DLQ");
+        assertDeadLetter(HandlerError.JOIN_BASE_HASH_MISMATCH);
     }
 
     @Test
     void joinWithConflictingAttributeGoesToDlq() {
         joinBranches(MergeStrategy.ATTRIBUTE_MERGE, Map.of("_hash", "x", "k", 1), Map.of("_hash", "x", "k", 2));
-        assertFailure(HandlerError.JOIN_ATTRIBUTE_CONFLICT, "DLQ");
+        assertDeadLetter(HandlerError.JOIN_ATTRIBUTE_CONFLICT);
     }
 
     @Test
     void joinWithDeepMergeConflictGoesToDlq() {
         joinBranches(MergeStrategy.DEEP_MERGE, Map.of("_hash", "x", "k", 1), Map.of("_hash", "x", "k", 2));
-        assertFailure(HandlerError.JOIN_DEEP_MERGE_CONFLICT, "DLQ");
+        assertDeadLetter(HandlerError.JOIN_DEEP_MERGE_CONFLICT);
     }
 
-    private void assertFailure(NegotexError error, String outcome) {
+    private void assertDeadLetter(NegotexError error) {
         assertThat(events).singleElement().isInstanceOfSatisfying(EnvelopeEvent.Failure.class, failure -> {
             assertThat(failure.error().error()).isEqualTo(error);
-            assertThat(failure.outcome()).isEqualTo(outcome);
+            assertThat(failure.outcome()).isEqualTo("DLQ");
         });
-        assertThat(retries).hasSize(outcome.equals("RETRYING") ? 1 : 0);
+        assertThat(retries).isEmpty();
     }
 
     private NodeProcessor map(PayloadExtractor<Object> extractor, PayloadInserter<Object> inserter) {
