@@ -59,13 +59,6 @@ public enum HandlerError implements NegotexError {
     JOIN_DEEP_MERGE_CONFLICT("Deep merge conflict at leaf level", Category.INTERNAL, Severity.ERROR),
 
     /**
-     * No handler is registered for this node in the current runtime.
-     * Indicates a deployment configuration error.
-     * Not retryable.
-     */
-    HANDLER_NOT_FOUND("No handler registered for node", Category.SYSTEM, Severity.ERROR),
-
-    /**
      * The handler exceeded its configured execution time limit.
      * Retryable — may be a transient slowdown.
      */
